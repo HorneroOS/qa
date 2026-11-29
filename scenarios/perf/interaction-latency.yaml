@@ -80,7 +80,7 @@ proof:
 
 
         def ipc(*args: str) -> str:
-            return subprocess.check_output(["qs", "ipc", "call", *args], text=True).strip()
+            return subprocess.check_output(["qs", "ipc", "call", *args], text=True, timeout=5).strip()
 
 
         if ipc("drawers", "state", "launcher") == "true":
@@ -110,7 +110,7 @@ proof:
             "closed": closed,
             "launcher_open_ms": open_ms,
             "launcher_close_ms": close_ms,
-            "ipc_ms": open_ms,
+            "ipc_ms": max(open_ms, close_ms),
         }
         print(json.dumps(payload))
         raise SystemExit(0 if ok else 1)

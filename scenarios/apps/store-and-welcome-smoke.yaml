@@ -89,12 +89,16 @@ steps:
   - key: escape
   - wait: {stable: 0.4, timeout: 5}
 proof:
-  - note: horneroctl --json store list returns a non-empty structured catalog
+  - note: horneroctl --json store list returns ok=true
     probe:
       run: "horneroctl --json store list"
       json: ok
       equals: "true"
       save: store-list.json
+  - note: horneroctl --json store list returns a non-empty structured catalog
+    probe:
+      run: "horneroctl --json store list | python3 -c \"import json,sys;r=json.load(sys.stdin);d=r['data'];apps=json.loads(d['apps']);print(r['command']=='store list' and int(d['count'])>0 and int(d['total'])>=int(d['count']) and isinstance(apps,list) and len(apps)==int(d['count']))\""
+      equals: "True"
   - note: horneroctl --json store search firefox returns ok=true with matching entries
     probe:
       run: "horneroctl --json store search firefox"
@@ -109,10 +113,15 @@ proof:
     probe:
       run: |
         python3 - <<'PY'
+        import re
         from pathlib import Path
 
         src = Path("~/.config/quickshell/modules/apps/AppsWindow.qml").expanduser().read_text()
-        print("cellHeight: 176" not in src and "Appearance.font" in src)
+        heights = [m.strip() for m in re.findall(r"cellHeight:\s*(.+)", src)]
+        print(
+            bool(heights)
+            and all(("Appearance.font" in expr or "fontScale" in expr) and not expr.isdigit() for expr in heights)
+        )
         PY
       equals: "True"
   - note: Hornero Apps is closed cleanly at the end of the smoke journey

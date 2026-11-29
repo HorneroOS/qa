@@ -30,31 +30,33 @@ steps:
   - hover: {away: true}
   - wait: {stable: 0.5, timeout: 5}
 proof:
-  - note: TrayItem icons match bar Density.iconPx without +4 size inflation
+  - note: TrayItem icons match bar Density.iconPx exactly without +4 or arithmetic inflation
     probe:
       run: |
         python3 - <<'PY'
+        import re
         from pathlib import Path
 
         src = Path("~/.config/quickshell/modules/bar/components/TrayItem.qml").expanduser().read_text()
-        print(
-            "implicitWidth: Density.iconPx" in src
-            and "implicitHeight: Density.iconPx" in src
-            and "implicitSize: Density.iconPx" in src
-            and "Density.iconPx + 4" not in src
+        ok = all(
+            re.search(rf"^\s*{prop}:\s*Density\.iconPx\s*(?://.*)?$", src, re.MULTILINE)
+            for prop in ("implicitWidth", "implicitHeight", "implicitSize")
         )
+        print(ok)
         PY
       equals: "True"
-  - note: Compact empty tray collapses expandIcon and dimensions instead of checking Loader children alone
+  - note: Compact empty tray hides expandIcon and collapses nonAnimWidth/nonAnimHeight to 0 when SystemTray is empty
     probe:
       run: |
         python3 - <<'PY'
+        import re
         from pathlib import Path
 
         src = Path("~/.config/quickshell/modules/bar/components/Tray.qml").expanduser().read_text()
-        has_count_guard = "items?.count" in src or "SystemTray.items" in src
+        has_count_guard = bool(re.search(r"active:\s*Config\.bar\.tray\.compact\s*&&[^\n]*items\??\.count", src))
         no_phantom_loader_guard = "layout.children.length > 0" not in src
-        print(has_count_guard and no_phantom_loader_guard)
+        empty_collapse_guard = "(items?.count ?? 0) > 0" in src or "hasItems" in src
+        print(has_count_guard and no_phantom_loader_guard and empty_collapse_guard)
         PY
       equals: "True"
   - note: Bar geometry exposes a visible left bar with non-zero dimensions
