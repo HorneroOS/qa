@@ -1,0 +1,100 @@
+id: bars/tray-status-items
+purpose: >-
+  System Tray acceptance: verifies TrayItem icon sizing parity with bar
+  Density.iconPx (no +4 inflation), compact empty tray collapse without a
+  phantom chevron when SystemTray.items is empty, and deterministic tray/status
+  hover popout open and dismiss behavior.
+covers: [shell#755]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Inspect the left bar at idle, hover a status/tray trigger to open its
+  popout, move the pointer away to dismiss the popout, and verify tray sizing,
+  empty compact-tray collapse, and popout surface cleanup.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: tray-idle
+  - hover: {popout: bluetooth, edge: left}
+  - probe:
+      run: "qs ipc call debug dump | jq -r .popout.name"
+      equals: bluetooth
+      retry_s: 5
+  - screenshot: status-popout-open
+  - hover: {away: true}
+  - wait: {stable: 0.5, timeout: 5}
+proof:
+  - note: TrayItem icons match bar Density.iconPx without +4 size inflation
+    probe:
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        src = Path("~/.config/quickshell/modules/bar/components/TrayItem.qml").expanduser().read_text()
+        print(
+            "implicitWidth: Density.iconPx" in src
+            and "implicitHeight: Density.iconPx" in src
+            and "implicitSize: Density.iconPx" in src
+            and "Density.iconPx + 4" not in src
+        )
+        PY
+      equals: "True"
+  - note: Compact empty tray collapses expandIcon and dimensions instead of checking Loader children alone
+    probe:
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        src = Path("~/.config/quickshell/modules/bar/components/Tray.qml").expanduser().read_text()
+        has_count_guard = "items?.count" in src or "SystemTray.items" in src
+        no_phantom_loader_guard = "layout.children.length > 0" not in src
+        print(has_count_guard and no_phantom_loader_guard)
+        PY
+      equals: "True"
+  - note: Bar geometry exposes a visible left bar with non-zero dimensions
+    probe:
+      run: "qs ipc call debug bars | jq '[.[] | select(.visible and .edge == \"left\" and .geom[2] > 0 and .geom[3] > 0)] | length > 0'"
+      equals: "true"
+      retry_s: 5
+  - note: Tray popouts remain enabled in live shell bar config and TrayMenu popout handler exists
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json
+        from pathlib import Path
+
+        bar_qml = Path("~/.config/quickshell/modules/bar/Bar.qml").expanduser().read_text()
+        cfg = json.loads(Path("~/.config/quickshell/config/shell.default.json").expanduser().read_text())
+        print("traymenu" in bar_qml and cfg.get("bar", {}).get("popouts", {}).get("tray") is True)
+        PY
+      equals: "True"
+  - note: Popout surface is fully dismissed after moving the pointer away
+    probe:
+      run: >-
+        qs ipc call debug dump | jq -r '.panels[] | select(.name == "popouts") |
+        (.visible == false and .width == 0 and .height == 0)'
+      equals: "true"
+      retry_s: 3
+  - note: No active popout remains open after hover away
+    probe:
+      run: "qs ipc call debug dump | jq -r .popout.hasCurrent"
+      equals: "false"
+      retry_s: 3
+  - note: Record bar and popout debug state for the bundle
+    probe:
+      run: "qs ipc call debug dump | jq -c '{bar: .bar, popout: .popout, panels: .panels}'"
+      save: tray-status-items.json
+  - note: hornero-shell remains alive after tray and popout interactions
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && echo up"
+      equals: up
+  - screenshot: final
+media: [tray-idle, status-popout-open]
+budget: {wall_s: 120}
+artifacts: {screenshots: always, logs: always}

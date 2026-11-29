@@ -262,6 +262,10 @@ scenarios:
     decision: fix
     rationale: "Retain coverage for this product behavior: Reference performance numbers for the composition under test, measured by the shell's own scripts/perf-baseline.sh inside the fixed QA machine (2 vCPU, 2 GiB, one 1280x800 output), so numbers are comparable between runs and releases (HorneroOS/shell#47, HorneroOS/qa#102)."
     schedule: "FAIL on image signal-s74619fa-c7605886-h420c73c (shell 74619fa, config 7605886, horneroctl 420c73c), bundle 20261117T085700Z-perf-baseline-1. Scenario updated for --format json and numeric budgets (qa#102); re-run in the next approved KVM window."
+  perf/interaction-latency:
+    decision: fix
+    rationale: "Interaction latency and idle memory acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/qa#102 (guest MemAvailable, total idle RAM, qs RSS, and launcher open-to-IPC latency). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
   personalization/baseline-settings:
     decision: keep
     rationale: "Retain coverage for this product behavior: Capture the current Settings navigation and Appearance presentation."
@@ -476,6 +480,10 @@ scenarios:
     decision: keep
     rationale: "Signal mission acceptance scenario (qa#E, 2026-11-17): guards the Hornero Signal visual/interaction contract; screenshot review is the judge of design quality."
     schedule: "FAIL (harness drift, not a product verdict): hover coordinates were derived on shell 02cc16b and no longer hit Bluetooth after the segment/anatomy changes (the popout opened was 'battery'). Re-derive from `qs ipc call debug bars` and re-run; the same scenario PASSED on image 02cc16b (bundle 20261117T011637Z-bars-popout-placement-top-1, not tracked)."
+  bars/tray-status-items:
+    decision: fix
+    rationale: "System Tray sizing, empty compact-tray collapse, and hover popout acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/shell#755 (Density.iconPx parity, zero phantom chevron when SystemTray is empty, and popout hover/dismiss cleanup). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
   experience/everyday-vs-signal:
     decision: fix
     rationale: "Signal mission acceptance scenario (qa#E, 2026-11-17): guards the Hornero Signal visual/interaction contract; screenshot review is the judge of design quality."
@@ -820,3 +828,7 @@ scenarios:
     decision: fix
     rationale: "Playground VM boot acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/playground#1 (Hyprland on virtio-vga via NativeEngine, hornero-shell alive, zero fatal compositor crashes, Welcome IPC reachable). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Playground VM image."
+  apps/store-and-welcome-smoke:
+    decision: fix
+    rationale: "Hornero Apps & Signal Flight Welcome acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/shell#752 and HorneroOS/shell#753 (horneroctl --json store queries, search-over-detail clearing, font-scaled cards, Welcome Ctrl+1/2/3 mode switching, and hierarchical Escape). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."

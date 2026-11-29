@@ -1,0 +1,135 @@
+id: apps/store-and-welcome-smoke
+purpose: >-
+  Hornero Apps & Signal Flight Welcome acceptance: verifies horneroctl --json
+  store queries, Apps search-over-detail clearing and font-scaled card grid
+  sizing, and Welcome 3-mode Ctrl+1/2/3 switching plus hierarchical Escape
+  dismissal.
+covers: [shell#752, shell#753]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify horneroctl --json store endpoints, open Hornero Apps onto an app
+  detail view, search with Ctrl+F to clear detail into results, dismiss with
+  Escape, then open Signal Flight Welcome, switch modes with Ctrl+1/2/3, and
+  close with hierarchical Escape.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - note: Open Hornero Apps directly to the firefox detail view
+    probe:
+      run: "qs ipc call apps open firefox >/dev/null && qs ipc call apps status | jq -r '[.open, .selectedAppId] | join(\"/\")'"
+      equals: "true/firefox"
+      retry_s: 5
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: apps-detail-open
+  - key: ctrl+f
+  - type: kitty
+  - key: enter
+  - wait: {changed: true, stable: 0.6, timeout: 8}
+  - note: Starting a search over an open detail view clears selectedAppId to reveal results
+    probe:
+      run: "qs ipc call apps status | jq -r '[.open, .selectedAppId] | join(\"/\")'"
+      equals: "true/"
+      retry_s: 5
+  - screenshot: apps-search-over-detail
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+  - note: First Escape clears active search while keeping Hornero Apps open
+    probe:
+      run: "qs ipc call apps status | jq -r .open"
+      equals: "true"
+      retry_s: 3
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+  - note: Second Escape closes Hornero Apps
+    probe:
+      run: "qs ipc call apps status | jq -r .open"
+      equals: "false"
+      retry_s: 3
+  - note: Open Signal Flight Welcome in First Flight mode
+    probe:
+      run: "qs ipc call welcome open arrival >/dev/null && qs ipc call welcome status | jq -r '[.open, .mode] | join(\"/\")'"
+      equals: "true/first-flight"
+      retry_s: 5
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: welcome-first-flight
+  - key: ctrl+2
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - probe:
+      run: "qs ipc call welcome status | jq -r .mode"
+      equals: explore
+      retry_s: 3
+  - screenshot: welcome-explore
+  - key: ctrl+3
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - probe:
+      run: "qs ipc call welcome status | jq -r .mode"
+      equals: whats-new
+      retry_s: 3
+  - key: ctrl+1
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - probe:
+      run: "qs ipc call welcome status | jq -r .mode"
+      equals: first-flight
+      retry_s: 3
+  - key: ctrl+2
+  - wait: {changed: true, stable: 0.4, timeout: 5}
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+  - note: Hierarchical Escape steps back out of Explore before closing Welcome
+    probe:
+      run: "qs ipc call welcome status | jq -r .open"
+      equals: "true"
+      retry_s: 3
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+proof:
+  - note: horneroctl --json store list returns a non-empty structured catalog
+    probe:
+      run: "horneroctl --json store list"
+      json: ok
+      equals: "true"
+      save: store-list.json
+  - note: horneroctl --json store search firefox returns ok=true with matching entries
+    probe:
+      run: "horneroctl --json store search firefox"
+      json: ok
+      equals: "true"
+      save: store-search.json
+  - note: horneroctl --json store search firefox contains firefox in data payload
+    probe:
+      run: "horneroctl --json store search firefox | python3 -c \"import json,sys;r=json.load(sys.stdin);d=r['data'];apps=json.loads(d['apps']);print(r['command']=='store search' and len(apps)>0 and any(a.get('id')=='firefox' for a in apps))\""
+      equals: "True"
+  - note: AppsWindow grid card height scales dynamically with font metrics instead of hardcoding 176 px
+    probe:
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        src = Path("~/.config/quickshell/modules/apps/AppsWindow.qml").expanduser().read_text()
+        print("cellHeight: 176" not in src and "Appearance.font" in src)
+        PY
+      equals: "True"
+  - note: Hornero Apps is closed cleanly at the end of the smoke journey
+    probe:
+      run: "qs ipc call apps status | jq -r .open"
+      equals: "false"
+      retry_s: 3
+  - note: Signal Flight Welcome closed cleanly after hierarchical Escape
+    probe:
+      run: "qs ipc call welcome status | jq -r .open"
+      equals: "false"
+      retry_s: 3
+  - note: hornero-shell remains alive after Apps and Welcome journeys
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && echo up"
+      equals: up
+  - screenshot: final
+media: [apps-detail-open, apps-search-over-detail, welcome-first-flight, welcome-explore]
+budget: {wall_s: 150}
+artifacts: {screenshots: always, logs: always}
