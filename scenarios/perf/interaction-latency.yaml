@@ -1,0 +1,127 @@
+id: perf/interaction-latency
+purpose: >-
+  Interaction latency & idle memory telemetry: captures guest MemAvailable and
+  total idle RAM, live qs/quickshell RSS, and launcher open-to-IPC latency
+  inside the fixed QA machine so UI responsiveness regressions are tracked as
+  numbers alongside perf/baseline (Audit 4).
+covers: [qa#102]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Let the desktop settle idle, open and close the launcher with Ctrl+Space and
+  Escape, and capture guest MemAvailable, total idle RAM, qs RSS, and launcher
+  open-to-IPC latency telemetry.
+steps:
+  - wait: {stable: 2.0, timeout: 15}
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - probe:
+      run: "qs ipc call drawers state launcher"
+      equals: "true"
+      retry_s: 3
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - probe:
+      run: "qs ipc call drawers state launcher"
+      equals: "false"
+      retry_s: 3
+proof:
+  - note: Guest MemAvailable, total idle RAM, and live qs RSS stay within numeric budgets
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json
+        import subprocess
+
+        mem = {}
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 2:
+                    mem[parts[0].rstrip(":")] = int(parts[1])
+        pid = (
+            subprocess.check_output(
+                ["bash", "-lc", "pgrep -x quickshell || pgrep -x -o qs"], text=True
+            )
+            .strip()
+            .splitlines()[0]
+        )
+        rss_kb = int(subprocess.check_output(["ps", "-o", "rss=", "-p", pid], text=True).strip())
+        mem_total = mem.get("MemTotal", 0)
+        mem_avail = mem.get("MemAvailable", 0)
+        ok = mem_total > 0 and mem_avail > 262144 and rss_kb > 0
+        payload = {
+            "ok": ok,
+            "mem_total_kb": mem_total,
+            "mem_available_kb": mem_avail,
+            "mem_used_kb": mem_total - mem_avail,
+            "shell_pid": int(pid),
+            "rss_kb": rss_kb,
+        }
+        print(json.dumps(payload))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      max_rss_kb: 524288
+      save: idle-memory.json
+  - note: Launcher open-to-IPC latency and close round-trip stay within the 1500 ms ceiling
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json
+        import subprocess
+        import time
+
+
+        def ipc(*args: str) -> str:
+            return subprocess.check_output(["qs", "ipc", "call", *args], text=True, timeout=5).strip()
+
+
+        if ipc("drawers", "state", "launcher") == "true":
+            ipc("drawers", "toggle", "launcher")
+        t0 = time.monotonic_ns()
+        ipc("drawers", "toggle", "launcher")
+        opened = False
+        while time.monotonic_ns() - t0 < 5_000_000_000:
+            if ipc("drawers", "state", "launcher") == "true":
+                opened = True
+                break
+            time.sleep(0.02)
+        open_ms = round((time.monotonic_ns() - t0) / 1_000_000, 2)
+        t1 = time.monotonic_ns()
+        ipc("drawers", "toggle", "launcher")
+        closed = False
+        while time.monotonic_ns() - t1 < 5_000_000_000:
+            if ipc("drawers", "state", "launcher") == "false":
+                closed = True
+                break
+            time.sleep(0.02)
+        close_ms = round((time.monotonic_ns() - t1) / 1_000_000, 2)
+        ok = opened and closed
+        payload = {
+            "ok": ok,
+            "opened": opened,
+            "closed": closed,
+            "launcher_open_ms": open_ms,
+            "launcher_close_ms": close_ms,
+            "ipc_ms": max(open_ms, close_ms),
+        }
+        print(json.dumps(payload))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      max_ipc_ms: 1500
+      save: launcher-latency.json
+  - note: hornero-shell remains alive after latency measurement
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && echo up"
+      equals: up
+  - screenshot: final
+budget: {wall_s: 120}
+artifacts: {screenshots: on-failure, logs: always}
