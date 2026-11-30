@@ -508,3 +508,59 @@ def test_cli_validate_and_list_include_m4_scenarios(capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     for sid in CANONICAL_20_FLOWS + MATRIX_EXPANSION_IDS:
         assert sid in out
+
+
+# ------------------------------------------------- Gate 1 Challenger Fixes --
+def test_challenger_no_invalid_lock_unlock_or_theme_key() -> None:
+    """Gate 1 (teamwork_challenger_m4_1): no scenario may call the nonexistent
+    `lock unlock` IPC (unlock is PAM-only, shell#257) or select the nonexistent
+    `.data.theme` field from `horneroctl appearance theme get` (it is `.data.id`)."""
+    for path in sorted(SCENARIOS_DIR.rglob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        assert "lock unlock" not in text, f"{path}: invalid IPC unlock"
+        assert ".data.theme" not in text, f"{path}: theme id field is .data.id"
+
+
+def test_challenger_flow16_exercises_osd_and_pam_unlock() -> None:
+    sc = load(SCENARIOS_DIR / "flows" / "flow-16-notifications-osd-and-lock.yaml")
+    assert "wpctl set-volume" in sc.text, "flow-16 must trigger the volume OSD"
+    assert "brightness set" in sc.text, "flow-16 must trigger the brightness OSD"
+    assert any(item.get("type") == "hornero" for item in sc.steps), "unlock must type the PAM password"
+    assert "isDndEnabled" in sc.text, "DND state must be asserted live, not toggled blind"
+
+
+def test_challenger_flows_have_no_error_masking_proofs() -> None:
+    """Proofs must not pass on failure via `|| true; test -s/-f <file>` patterns."""
+    for sid in CANONICAL_20_FLOWS:
+        sc = load(SCENARIOS_DIR / f"{sid}.yaml")
+        for item in sc.proof:
+            run = str(item.get("probe", {}).get("run", ""))
+            assert "|| true; test" not in run, f"{sid}: error-masking proof: {run!r}"
+            assert ".config/quickshell/modules" not in run, f"{sid}: static source grep proof: {run!r}"
+            assert ".config/quickshell/components" not in run, f"{sid}: static source grep proof: {run!r}"
+            assert ".config/quickshell/services" not in run, f"{sid}: static source grep proof: {run!r}"
+            assert ".config/quickshell/plugin" not in run, f"{sid}: static source grep proof: {run!r}"
+            assert ".config/quickshell/assets" not in run, f"{sid}: static file proof: {run!r}"
+            assert ".config/quickshell/config" not in run, f"{sid}: static config grep proof: {run!r}"
+
+
+def test_challenger_flow11_writes_calendar_at_watched_path() -> None:
+    sc = load(SCENARIOS_DIR / "flows" / "flow-11-temporal-orbital-clock-calendar.yaml")
+    setup = "\n".join(str(c) for c in sc.setup.get("commands") or [])
+    assert "local.ics" in setup, "CalendarEvents.localIcsPath is calendar/local.ics"
+    assert "qa-agenda.ics" not in sc.text
+
+
+def test_challenger_contrast_probes_sample_ink_vs_panel_not_wallpaper() -> None:
+    for sid in (
+        "flows/flow-02-bar-presets-popouts",
+        "flows/flow-06-themes-chromatic-light-dark",
+        "flows/flow-20-compositor-parity-niri-a11y",
+        "themes/signal-alabaster-and-chromatic",
+    ):
+        sc = load(SCENARIOS_DIR / f"{sid}.yaml")
+        probes = [i["contrast_probe"] for i in sc.steps + sc.proof if "contrast_probe" in i]
+        assert probes, sid
+        for probe in probes:
+            bg = probe["bg"]
+            assert not (bg["x"] == 0.5 and bg["y"] == 0.5), f"{sid}: bg samples wallpaper center"

@@ -52,10 +52,10 @@ steps:
   - wait: {stable: 1.0, timeout: 8}
   - screenshot: flow-04-rapid-switch-settled
 proof:
-  - note: Compiled wallpapertransition.frag.qsb shader exists
+  - note: Wallpaper IPC still answers after rapid mid-flight switches (no wedged transition surface)
     probe:
-      run: "test -s \"$HOME/.config/quickshell/assets/shaders/wallpapertransition.frag.qsb\" && echo ok"
-      equals: ok
+      run: "qs ipc call wallpaper status | jq -e '.count >= 1'"
+      equals: "true"
   - note: Wallpaper transition config persisted and reported via wallpaper status
     probe:
       run: "qs ipc call wallpaper status | jq -r '[.transition, .origin] | join(\"/\")'"

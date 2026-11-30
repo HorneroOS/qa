@@ -35,10 +35,8 @@ steps:
   - key: escape
   - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
 proof:
-  - note: WorkstationInsights service exists in shell tree
-    probe:
-      run: "test -f \"$HOME/.config/quickshell/services/WorkstationInsights.qml\" && echo ok"
-      equals: ok
+  - note: Dashboard drawer state is queryable live after the insights view cycle
+    probe: {run: "qs ipc call drawers state dashboard", equals: "false"}
   - note: No tokens or secret env values appear in insights state or /tmp/qs.log
     probe:
       run: "! grep -Eiq '(ANTHROPIC_API_KEY|OPENAI_API_KEY|GITHUB_TOKEN|sk-ant-|ghp_[A-Za-z0-9]{10,})' /tmp/qs.log \"${XDG_STATE_HOME:-$HOME/.local/state}/hornero/\"* 2>/dev/null && echo clean"

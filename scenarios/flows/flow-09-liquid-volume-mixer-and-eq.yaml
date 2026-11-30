@@ -43,14 +43,14 @@ steps:
   - key: escape
   - wait: {stable: 0.4, timeout: 5}
 proof:
-  - note: Liquid wave fragment shader compiled offline
+  - note: Live sink volume is readable after the scroll adjustment on the LiquidGauge
     probe:
-      run: "test -s \"$HOME/.config/quickshell/assets/shaders/liquidwave.frag.qsb\" && echo ok"
-      equals: ok
-  - note: horneroctl audio eq status reports 10-band EQ contract cleanly
+      run: "wpctl get-volume @DEFAULT_AUDIO_SINK@"
+      matches: "Volume: [0-9.]+"
+  - note: horneroctl audio eq status reports the 10-band EQ contract (ok, known preset, PipeWire backend)
     probe:
-      run: "horneroctl --json audio eq status >/tmp/audio-eq.json 2>&1 || true; test -s /tmp/audio-eq.json && echo ok"
-      equals: ok
+      run: "horneroctl --json audio eq status | jq -er '.ok == true and (.data.preset | IN(\"flat\", \"warm\", \"vocal\", \"bass-boost\", \"studio-monitor\", \"late-night\")) and (.data.backend | startswith(\"pipewire-filter-chain\"))'"
+      equals: "true"
       save: audio-eq-status.json
   - note: Zero QML runtime errors
     probe:

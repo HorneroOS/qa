@@ -57,9 +57,9 @@ proof:
     probe:
       run: "qs ipc call wallpaper status | jq -r .open"
       equals: "false"
-  - note: Parallelogram shader asset is compiled and present
+  - note: Current wallpaper survives carousel browsing unchanged (browsing must not apply)
     probe:
-      run: "test -s \"$HOME/.config/quickshell/assets/shaders/parallelogrammask.frag.qsb\" && echo ok"
+      run: "test -n \"$(qs ipc call wallpaper get)\" && echo ok"
       equals: ok
   - note: Zero QML runtime errors
     probe:

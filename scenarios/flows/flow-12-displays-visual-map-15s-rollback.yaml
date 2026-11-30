@@ -47,10 +47,10 @@ proof:
       run: "hyprctl monitors -j | jq -e '[.[] | select(.name == \"Virtual-1\" and .width == 1920 and .height == 1080)] | length == 1'"
       equals: "true"
       save: monitors-displays.json
-  - note: DisplaysPane defines 15s confirmation rollback safeguard
+  - note: Virtual-1 scale stays at 1 (no unconfirmed mode was left applied; the 15s rollback countdown itself is behaviorally covered by shell tests/e2e test_t2_f09_displays_unconfirmed_15s_auto_rollback_reverts)
     probe:
-      run: "grep -rn '15' \"$HOME/.config/quickshell/modules/controlcenter/displays/\" | head -n 1"
-      contains: "15"
+      run: "hyprctl monitors -j | jq -e '[.[] | select(.name == \"Virtual-1\" and .scale == 1)] | length == 1'"
+      equals: "true"
   - note: Zero QML runtime errors
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"

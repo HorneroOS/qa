@@ -46,15 +46,15 @@ steps:
   - key: escape
   - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
 proof:
-  - note: VinylDisc and Lyrics services exist in shell tree
+  - note: MPRIS IPC honestly reports the empty state when no player exists in the VM
     probe:
-      run: "test -f \"$HOME/.config/quickshell/components/widgets/VinylDisc.qml\" && test -f \"$HOME/.config/quickshell/services/Lyrics.qml\" && echo ok"
-      equals: ok
-  - note: MPRIS IPC responds cleanly
+      run: "qs ipc call mpris getActive trackTitle"
+      equals: "No active player"
+      save: mpris-active.txt
+  - note: Cava costs zero processes while nothing plays (idle suspension)
     probe:
-      run: "qs ipc call mpris list >/tmp/mpris-list.txt 2>&1 || true; test -f /tmp/mpris-list.txt && echo ok"
-      equals: ok
-      save: mpris-list.txt
+      run: "pgrep -x cava >/dev/null && echo running || echo idle"
+      equals: idle
   - note: Zero QML runtime errors
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"

@@ -17,17 +17,11 @@ setup:
   commands:
     - "qs ipc call experience set everyday"
     - |
-      mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar"
-      cat > "${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/qa-agenda.ics" <<'ICS'
-      BEGIN:VCALENDAR
-      VERSION:2.0
-      BEGIN:VEVENT
-      SUMMARY:Hornero QA Temporal Check
-      DTSTART:20261130T100000Z
-      DTEND:20261130T110000Z
-      END:VEVENT
-      END:VCALENDAR
-      ICS
+      caldir="${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar"
+      mkdir -p "$caldir"
+      today="$(date -u +%Y%m%d)"
+      printf 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:qa-temporal-check@hornero\nSUMMARY:Hornero QA Temporal Check\nDTSTART:%sT100000Z\nDTEND:%sT110000Z\nEND:VEVENT\nEND:VCALENDAR\n' "$today" "$today" > "$caldir/local.ics"
+      test -s "$caldir/local.ics"
 instruction: >-
   Hover the bar clock to open the Clock/Calendar popout, inspect the Orbital
   Clock/Weather widget and Dashboard temporal tab, and verify local .ics
@@ -50,14 +44,12 @@ steps:
   - key: escape
   - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
 proof:
-  - note: OrbitalClockWeather and CalendarEvents components exist in shell tree
+  - note: Today's .ics event sits at the exact path CalendarEvents watches (localIcsPath = Paths.data/calendar/local.ics) before the shell parses it
     probe:
-      run: "test -f \"$HOME/.config/quickshell/components/widgets/OrbitalClockWeather.qml\" && test -f \"$HOME/.config/quickshell/services/CalendarEvents.qml\" && echo ok"
+      run: "test -s \"${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/local.ics\" && echo ok"
       equals: ok
-  - note: Local QA .ics calendar fixture is readable
-    probe:
-      run: "grep -F 'Hornero QA Temporal Check' \"${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/qa-agenda.ics\""
-      contains: "Hornero QA Temporal Check"
+  - note: Dashboard still opens and closes cleanly via IPC with the local calendar loaded (parsed-event title is evidenced by the flow-11 screenshots; CalendarEvents exposes no IPC read-back)
+    probe: {run: "qs ipc call drawers state dashboard", equals: "false"}
   - note: Zero QML runtime errors
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"

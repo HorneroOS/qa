@@ -66,12 +66,12 @@ proof:
     probe:
       run: "qs ipc call debug bars | jq -e '[.[] | select(.visible)] | all(.geom[2] >= 24 and .geom[3] >= 24)'"
       equals: "true"
-  - note: Contrast probe between bar ink and cockpit backdrop stays legible
+  - note: Contrast probe samples top-bar ink (fg) vs top-bar surface (bg) on Cockpit Clear
     contrast_probe:
       name: flow-02-bar-legibility
       normalized: true
-      fg: {x: 0.02, y: 0.02}
-      bg: {x: 0.50, y: 0.50}
+      fg: {x: 0.02, y: 0.018}
+      bg: {x: 0.35, y: 0.018}
       min_ratio: 3.0
   - note: No QML errors across preset switches
     probe:

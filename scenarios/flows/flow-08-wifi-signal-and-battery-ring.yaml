@@ -43,11 +43,15 @@ steps:
   - key: escape
   - wait: {stable: 0.4, timeout: 5}
 proof:
-  - note: Battery popout handles missing battery without fake critical warnings
+  - note: The VM really has no battery, so the popout screenshot must show the honest no-battery fallback (shell tier tests assert its exact text)
     probe:
-      run: "test -f \"$HOME/.config/quickshell/modules/bar/popouts/Battery.qml\" && echo ok"
-      equals: ok
-  - note: Network popout exists and renders cleanly without QML errors
+      run: "ls /sys/class/power_supply 2>/dev/null | grep -c '^BAT' || true"
+      equals: "0"
+  - note: NetworkManager reports a live connection matching the Network popout state
+    probe:
+      run: "nmcli -t -f STATE general status"
+      matches: "connected"
+  - note: Network popout renders cleanly without QML errors
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
       equals: "0"

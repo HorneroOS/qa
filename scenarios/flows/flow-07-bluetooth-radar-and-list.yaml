@@ -40,15 +40,15 @@ steps:
   - key: escape
   - wait: {stable: 0.4, timeout: 5}
 proof:
-  - note: RadarOrbit component enforces gated rotation when scanning is false
+  - note: horneroctl bluetooth status returns a structured diagnosis (honest FAIL lines when QEMU has no adapter; never a crash or empty file)
     probe:
-      run: "grep -F 'RadarOrbit' \"$HOME/.config/quickshell/modules/bar/popouts/Bluetooth.qml\""
-      contains: "RadarOrbit"
-  - note: horneroctl bluetooth status executes cleanly without crashing
-    probe:
-      run: "horneroctl --json bluetooth status >/tmp/bt-status.json 2>&1 || true; test -s /tmp/bt-status.json && echo ok"
-      equals: ok
+      run: "horneroctl --json bluetooth status | jq -er '.command == \"bluetooth status\" and (.message | test(\"bluetooth\"; \"i\"))'"
+      equals: "true"
       save: bluetooth-status.json
+  - note: BlueZ user service state is queryable live (adapter-absent honesty is rendered in the popout/pane screenshots)
+    probe:
+      run: "bluetoothctl show 2>&1 | grep -Eic 'No default controller|Powered:' || true"
+      matches: "[1-9]"
   - note: Zero QML runtime errors
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"

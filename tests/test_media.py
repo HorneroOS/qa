@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -47,3 +48,44 @@ def test_refuses_two_runs_of_one_scenario(tmp_path: Path, save_png: SavePng) -> 
     b = _bundle(tmp_path, save_png, "r5", "pass")
     with pytest.raises(MediaError, match="exported twice"):
         export([a, b], tmp_path / "o4")
+
+
+REC_SCENARIO = (
+    "id: flows/rec-sidecar\npurpose: p\ninstruction: i\nmedia: []\nproof: []\n"
+    "record:\n  enabled: true\n  profile: youtube-fhd\n  fps: 60\n"
+)
+
+
+def _rec_bundle(tmp_path: Path, run_id: str, sidecar: str | None) -> Path:
+    meta = {"scenario": "flows/rec-sidecar", "product": {}}
+    b = Bundle.create(tmp_path / "runs", run_id, meta, REC_SCENARIO)
+    rec_dir = b.root / "recordings"
+    rec_dir.mkdir(parents=True, exist_ok=True)
+    payload = b"matroska-sidecar-test"
+    (rec_dir / "probe.mkv").write_bytes(payload)
+    if sidecar == "valid":
+        digest = hashlib.sha256(payload).hexdigest()
+        (rec_dir / "probe.json").write_text(json.dumps({"sha256": digest}), encoding="utf-8")
+    elif sidecar == "corrupt":
+        (rec_dir / "probe.json").write_text("{corrupt", encoding="utf-8")
+    b.finish({"verdict": "pass"})
+    return b.root
+
+
+def test_recording_export_requires_sidecar(tmp_path: Path) -> None:
+    root = _rec_bundle(tmp_path, "rec1", sidecar=None)
+    with pytest.raises(MediaError, match="missing provenance sidecar"):
+        export([root], tmp_path / "o5")
+
+
+def test_recording_export_rejects_corrupt_sidecar(tmp_path: Path) -> None:
+    root = _rec_bundle(tmp_path, "rec2", sidecar="corrupt")
+    with pytest.raises(MediaError, match="corrupt sidecar"):
+        export([root], tmp_path / "o6")
+
+
+def test_recording_export_with_valid_sidecar(tmp_path: Path) -> None:
+    root = _rec_bundle(tmp_path, "rec3", sidecar="valid")
+    manifest = export([root], tmp_path / "o7")
+    assert manifest["recordings"][0]["file"] == "flows/rec-sidecar/probe.mkv"
+    assert (tmp_path / "o7/flows/rec-sidecar/probe.json").is_file()

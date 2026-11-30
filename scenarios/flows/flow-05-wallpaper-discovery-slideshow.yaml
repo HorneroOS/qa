@@ -34,10 +34,10 @@ steps:
   - key: escape
   - probe: {run: "qs ipc call wallpaper status | jq -r .open", equals: "false", retry_s: 5}
 proof:
-  - note: horneroctl wallpaper discover fails gracefully offline (exit != 0, valid JSON or clean message, shell alive)
+  - note: horneroctl wallpaper discover answers with a structured JSON envelope offline (clean error, never garbage or a hang)
     probe:
-      run: "horneroctl --json wallpaper discover --query patagonia --limit 2 >/tmp/wp-discover.json 2>&1 || true; test -s /tmp/wp-discover.json && echo ok"
-      equals: ok
+      run: "horneroctl --json wallpaper discover --query patagonia --limit 2 2>/dev/null | jq -er 'has(\"ok\") and (.command | test(\"wallpaper\"))'"
+      equals: "true"
       save: wallpaper-discover-offline.json
   - note: horneroctl wallpaper current returns active wallpaper cleanly
     probe:

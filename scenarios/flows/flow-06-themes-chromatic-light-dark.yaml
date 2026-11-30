@@ -32,10 +32,10 @@ steps:
   - probe: {run: "horneroctl appearance theme set hornero-signal-day --yes && horneroctl --json appearance theme get | jq -er '.data.mode'", equals: light, retry_s: 10}
   - wait: {changed: true, stable: 0.8, timeout: 8}
   - screenshot: flow-06-signal-day
-  - probe: {run: "horneroctl appearance theme set hornero-signal-alabaster --yes && horneroctl --json appearance theme get | jq -er '.data.theme'", equals: hornero-signal-alabaster, retry_s: 10}
+  - probe: {run: "horneroctl appearance theme set hornero-signal-alabaster --yes && horneroctl --json appearance theme get | jq -er '.data.id'", equals: hornero-signal-alabaster, retry_s: 10}
   - wait: {changed: true, stable: 0.8, timeout: 8}
   - screenshot: flow-06-signal-alabaster
-  - probe: {run: "horneroctl appearance theme set hornero-signal-contrast --yes && horneroctl --json appearance theme get | jq -er '.data.theme'", equals: hornero-signal-contrast, retry_s: 10}
+  - probe: {run: "horneroctl appearance theme set hornero-signal-contrast --yes && horneroctl --json appearance theme get | jq -er '.data.id'", equals: hornero-signal-contrast, retry_s: 10}
   - wait: {changed: true, stable: 0.8, timeout: 8}
   - screenshot: flow-06-signal-contrast
   - probe: {run: "horneroctl appearance chromatic apply --seed '#3A7FD9' --variant expressive --yes && horneroctl appearance chromatic status --json | jq -er '.active'", equals: "true", retry_s: 10}
@@ -52,13 +52,29 @@ proof:
     probe:
       run: "jq -er '.schemaVersion == 2 and (.palette.ink | length == 7) and (.palette.panel | length == 7)' \"${XDG_STATE_HOME:-$HOME/.local/state}/hornero/signal/scheme.json\""
       equals: "true"
-  - note: Contrast probe on rail panel vs desktop backdrop stays legible
+  - note: Contrast probe samples rail clock ink (fg, rail bottom) vs rail panel surface (bg, rail mid-height)
     contrast_probe:
       name: flow-06-chromatic-panel-legibility
       normalized: true
-      fg: {x: 0.015, y: 0.05}
-      bg: {x: 0.50, y: 0.50}
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
       min_ratio: 3.0
+  - note: Applied scheme palette ink vs panel meets WCAG ratio (deterministic token check)
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        p = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hornero" / "signal" / "scheme.json"
+        pal = json.loads(p.read_text(encoding="utf-8"))["palette"]
+        def lum(hexstr):
+            rgb = [int(hexstr[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+        l1, l2 = lum(pal["ink"]), lum(pal["panel"])
+        ratio = (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        print("true" if ratio >= 3.0 else f"false:{ratio:.2f}")
+        PY
+      equals: "true"
   - note: Zero QML runtime errors during theme transitions
     probe:
       run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"

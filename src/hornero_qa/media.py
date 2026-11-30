@@ -28,6 +28,18 @@ class MediaError(ValueError):
     pass
 
 
+def _load_sidecar(media: Path) -> dict[str, Any]:
+    """Load a media file's provenance sidecar; every export requires one."""
+    sidecar_path = media.with_suffix(".json")
+    if not sidecar_path.is_file():
+        raise MediaError(f"{media}: missing provenance sidecar {sidecar_path.name}")
+    try:
+        data: dict[str, Any] = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise MediaError(f"{sidecar_path}: corrupt sidecar JSON ({exc.msg})") from exc
+    return data
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -53,7 +65,7 @@ def export(bundles: list[Path], out: Path) -> dict[str, Any]:
             if name not in wanted:
                 continue
             src = root / "screenshots" / shot
-            sidecar = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
+            sidecar = _load_sidecar(src)
             digest = frame_sha256(src)
             if digest != sidecar.get("sha256"):
                 raise MediaError(f"{src}: sha256 does not match its sidecar")
@@ -84,10 +96,9 @@ def export(bundles: list[Path], out: Path) -> dict[str, Any]:
                     continue
                 rec_sidecar_path = rec_src.with_suffix(".json")
                 rec_digest = _file_sha256(rec_src)
-                if rec_sidecar_path.is_file():
-                    rec_sidecar = json.loads(rec_sidecar_path.read_text(encoding="utf-8"))
-                    if rec_digest != rec_sidecar.get("sha256"):
-                        raise MediaError(f"{rec_src}: sha256 does not match its sidecar")
+                rec_sidecar = _load_sidecar(rec_src)
+                if rec_digest != rec_sidecar.get("sha256"):
+                    raise MediaError(f"{rec_src}: sha256 does not match its sidecar")
                 rec_dest = out / run["scenario"] / rec_src.name
                 rec_rel = rec_dest.relative_to(out).as_posix()
                 if rec_rel in seen_recordings:
@@ -98,8 +109,7 @@ def export(bundles: list[Path], out: Path) -> dict[str, Any]:
                 seen_recordings[rec_rel] = run["run_id"]
                 rec_dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(rec_src, rec_dest)
-                if rec_sidecar_path.is_file():
-                    shutil.copyfile(rec_sidecar_path, rec_dest.with_suffix(".json"))
+                shutil.copyfile(rec_sidecar_path, rec_dest.with_suffix(".json"))
                 recordings.append(
                     {
                         "file": rec_rel,
