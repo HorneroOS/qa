@@ -1,0 +1,65 @@
+id: flows/flow-18-companions-pixelart-and-plugins
+purpose: >-
+  Living Desktop Flow 18 (R6 / F#2, F#5): verify Companions (Javi/Bitín/Capi)
+  pixel-art crispness (smooth: false), Reduced Motion frame-0 hold, multi-root
+  ExtensionComposition policy (defaultEnabled: false, reauth_required), and
+  PluginKit Theme motion inheritance.
+covers: [hornero#519, shell#764]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Summon the desktop companion, trigger a greeting reaction, inspect Extensions
+  in Control Center, and verify ExtensionComposition policy and PluginKit motion
+  inheritance contracts.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-18-companions-pixelart-and-plugins.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe: {run: "qs ipc call companion summon && qs ipc call companion say 'QA Living Desktop' 3000", retry_s: 5}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-18-companion-summoned
+  - probe: {run: "qs ipc call companion hide", retry_s: 5}
+  - probe:
+      run: "qs ipc call controlCenter open extensions"
+      contains: "opened: extensions"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-18-extensions-pane
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+proof:
+  - note: Companion sprite canvas enforces smooth false for pixel-art crispness
+    probe:
+      run: "grep -rn 'smooth: false' \"$HOME/.config/quickshell/modules/companion/\" | head -n 1"
+      contains: "smooth: false"
+  - note: PluginKit Theme inherits motionProfile and ambientIntensity
+    probe:
+      run: "grep -F 'motionProfile' \"$HOME/.config/quickshell/plugin/qml/Hornero/PluginKit/Theme.qml\""
+      contains: "motionProfile"
+  - note: horneroctl --json plugin composition returns valid composition policy
+    probe:
+      run: "horneroctl --json plugin composition"
+      json: ok
+      equals: "true"
+      save: plugin-composition.json
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-18-companion-summoned, flow-18-extensions-pane]
+budget: {wall_s: 180, max_actions: 35}
+artifacts: {screenshots: always, logs: always}

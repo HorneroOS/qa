@@ -218,6 +218,31 @@ class NativeEngine:
         self.qmp_sock.unlink(missing_ok=True)
 
     # ---------------------------------------------------------- observation --
+    def fetch_file(self, remote: str, dest: Path) -> Path:
+        """Transfer a guest file to ``dest`` over SCP."""
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            [
+                "scp",
+                "-4",
+                "-o",
+                "StrictHostKeyChecking=no",
+                "-o",
+                "UserKnownHostsFile=/dev/null",
+                "-o",
+                "LogLevel=ERROR",
+                "-i",
+                str(self.state.ssh_key),
+                "-P",
+                str(self.ssh_port),
+                f"{self.state.guest_user}@127.0.0.1:{remote}",
+                str(dest),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return dest
+
     def screenshot(self, dest: Path, head: int = 0) -> Path:
         q = self._q()
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -231,27 +256,7 @@ class NativeEngine:
                     FailureClass.HARNESS,
                     f"Niri guest screenshot failed: {result.stderr or result.stdout}",
                 )
-            subprocess.run(
-                [
-                    "scp",
-                    "-4",
-                    "-o",
-                    "StrictHostKeyChecking=no",
-                    "-o",
-                    "UserKnownHostsFile=/dev/null",
-                    "-o",
-                    "LogLevel=ERROR",
-                    "-i",
-                    str(self.state.ssh_key),
-                    "-P",
-                    str(self.ssh_port),
-                    f"{self.state.guest_user}@127.0.0.1:{remote}",
-                    str(dest),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            return dest
+            return self.fetch_file(remote, dest)
         if head == 0:
             q.screendump(dest)
         else:

@@ -1,0 +1,71 @@
+id: flows/flow-20-compositor-parity-niri-a11y
+purpose: >-
+  Living Desktop Flow 20 (R7 / F#1, F#12): verify Niri compositor parity
+  (Exclusive keyboard focus, click-outside dismissal, wallpaper center-origin
+  fallback, keyboard-only Tab/Escape navigation) paired with Signal High Contrast
+  and WCAG 2.2 AA contrast probes.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: niri
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-contrast
+  motion_profile: reduced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Dismiss Niri's startup hotkey guide, exercise keyboard-only Launcher and
+  Control Center navigation, trigger a wallpaper transition (verifying Niri
+  center fallback), dismiss transient surfaces by clicking outside, and verify
+  High Contrast legibility.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-20-compositor-parity-niri-a11y.mkv
+steps:
+  - key: escape
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: flow-20-niri-high-contrast
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-20-niri-launcher
+  - pointer: {x: 0.92, y: 0.45, click: left}
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 6}
+  - key: super+shift+b
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "true", retry_s: 6}
+  - key: escape
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
+  - probe: {run: "qs ipc call wallpaper next", retry_s: 5}
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: flow-20-niri-wallpaper-fallback
+proof:
+  - note: Niri reports at least one active output at 1920x1080
+    probe:
+      run: "niri msg --json outputs | jq -e 'to_entries | any(.value.logical.width == 1920 and .value.logical.height == 1080)'"
+      equals: "true"
+      save: niri-outputs.json
+  - note: Signal High Contrast is active
+    probe:
+      run: "horneroctl appearance theme get"
+      contains: "hornero-signal-contrast"
+  - note: High Contrast panel vs backdrop passes >= 4.5:1 contrast probe
+    contrast_probe:
+      name: flow-20-high-contrast-aa
+      normalized: true
+      fg: {x: 0.015, y: 0.05}
+      bg: {x: 0.50, y: 0.50}
+      min_ratio: 4.5
+  - note: Zero QML runtime errors in Niri session
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-20-niri-high-contrast, flow-20-niri-launcher, flow-20-niri-wallpaper-fallback]
+budget: {wall_s: 200, max_actions: 35}
+artifacts: {screenshots: always, logs: always}

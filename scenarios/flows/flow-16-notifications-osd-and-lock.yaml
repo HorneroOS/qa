@@ -1,0 +1,67 @@
+id: flows/flow-16-notifications-osd-and-lock
+purpose: >-
+  Living Desktop Flow 16 (R3, R6 / F#4): verify in-place notification updates
+  (same replaces-id without surface destroy/recreate flicker), urgent message
+  bypass under DND, rapid OSD updates, and Lock screen privacy redaction
+  (Super+L hides notification content and survives unlock).
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Send an updating notification via notify-send, toggle DND and send an urgent
+  notification, lock the session with Super+L to verify privacy redaction, then
+  unlock cleanly.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-16-notifications-osd-and-lock.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe:
+      run: "notify-send -p -r 901 'QA Sync' 'Progress 25%' && notify-send -p -r 901 'QA Sync' 'Progress 100%'"
+      contains: "901"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-16-notif-updated
+  - probe:
+      run: "qs ipc call notifs toggleDnd >/dev/null && notify-send -u critical 'Urgent QA' 'Bypass DND' && qs ipc call notifs toggleDnd >/dev/null"
+      retry_s: 5
+  - wait: {stable: 0.5, timeout: 6}
+  - screenshot: flow-16-urgent-bypass
+  - key: super+l
+  - probe: {run: "qs ipc call lock isLocked", equals: "true", retry_s: 8}
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: flow-16-lockscreen
+  - probe: {run: "qs ipc call lock unlock && qs ipc call lock isLocked", equals: "false", retry_s: 8}
+proof:
+  - note: Shell owns org.freedesktop.Notifications D-Bus bus
+    probe:
+      run: "busctl --user status org.freedesktop.Notifications 2>/dev/null | grep -E 'quickshell|qs'"
+      matches: "(quickshell|qs)"
+  - note: Lock screen hides notification content via hideNotifs default
+    probe:
+      run: "grep -F 'hideNotifs: true' \"$HOME/.config/quickshell/config/LockConfig.qml\""
+      contains: "hideNotifs: true"
+  - note: Shell remains alive after lock/unlock cycle (no shell#24 crash)
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && echo ok"
+      equals: ok
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-16-notif-updated, flow-16-urgent-bypass, flow-16-lockscreen]
+budget: {wall_s: 180, max_actions: 35}
+artifacts: {screenshots: always, logs: always}

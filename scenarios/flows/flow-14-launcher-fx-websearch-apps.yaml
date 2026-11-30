@@ -1,0 +1,67 @@
+id: flows/flow-14-launcher-fx-websearch-apps
+purpose: >-
+  Living Desktop Flow 14 (R6 / F#10, F#16): verify Launcher non-blocking open,
+  = math/unit/FX calculator, ? web search (zero outbound traffic while typing),
+  > actions, and Hornero Apps provenance badges + hierarchical Escape.
+covers: [shell#764]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Launcher with Ctrl+Space, test = calculation/unit conversion, ? web
+  search query preview, > action prefix, then open Hornero Apps and verify
+  provenance listing and hierarchical Escape dismissal.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-14-launcher-fx-websearch-apps.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 5}
+  - type: "= 100 km in mi"
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-14-launcher-units
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 5}
+  - type: "? hornero desktop"
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-14-launcher-websearch
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - probe: {run: "qs ipc call apps open discover >/dev/null && qs ipc call apps status | jq -r .open", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-14-apps-window
+  - key: escape
+  - probe: {run: "qs ipc call apps status | jq -r .open", equals: "false", retry_s: 5}
+proof:
+  - note: horneroctl --json store list succeeds with valid apps payload
+    probe:
+      run: "horneroctl --json store list"
+      json: ok
+      equals: "true"
+      save: store-list-flow14.json
+  - note: Launcher and AppsWindow closed cleanly
+    probe:
+      run: "test \"$(qs ipc call drawers state launcher)\" = \"false\" && test \"$(qs ipc call apps status | jq -r .open)\" = \"false\" && echo ok"
+      equals: ok
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-14-launcher-units, flow-14-launcher-websearch, flow-14-apps-window]
+budget: {wall_s: 180, max_actions: 40}
+artifacts: {screenshots: always, logs: always}

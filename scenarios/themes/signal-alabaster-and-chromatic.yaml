@@ -1,0 +1,81 @@
+id: themes/signal-alabaster-and-chromatic
+purpose: >-
+  Coordinated Light/Dark & Chromatic v3 theme matrix (R4, R7 / F#7): verifies
+  Signal Day, Signal Alabaster, Signal High Contrast, and Chromatic v3 dynamic
+  OKLab palette generation with active WCAG 2.2 AA contrast_probe checks.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-day
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify Signal Day, Signal Alabaster, Signal High Contrast, and Chromatic v3
+  across shell and GTK settings with automated contrast_probe legibility gates.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: signal-day
+  - contrast_probe:
+      name: signal-day-panel-contrast
+      normalized: true
+      fg: {x: 0.015, y: 0.05}
+      bg: {x: 0.50, y: 0.50}
+      min_ratio: 3.0
+  - probe:
+      run: "horneroctl appearance theme set hornero-signal-alabaster --yes && horneroctl --json appearance theme get | jq -er '.data.theme'"
+      equals: hornero-signal-alabaster
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-alabaster
+  - contrast_probe:
+      name: signal-alabaster-panel-contrast
+      normalized: true
+      fg: {x: 0.015, y: 0.05}
+      bg: {x: 0.50, y: 0.50}
+      min_ratio: 3.0
+  - probe:
+      run: "horneroctl appearance theme set hornero-signal-contrast --yes && horneroctl --json appearance theme get | jq -er '.data.theme'"
+      equals: hornero-signal-contrast
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-high-contrast
+  - contrast_probe:
+      name: signal-high-contrast-aa
+      normalized: true
+      fg: {x: 0.015, y: 0.05}
+      bg: {x: 0.50, y: 0.50}
+      min_ratio: 4.5
+  - probe:
+      run: "horneroctl appearance chromatic apply --seed '#3A7FD9' --variant balanced --yes && horneroctl appearance chromatic status --json | jq -er '.active'"
+      equals: "true"
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-chromatic-v3
+proof:
+  - note: Chromatic live scheme exposes valid schemaVersion 2 palette roles
+    probe:
+      run: "jq -er '.schemaVersion == 2 and (.palette.ink | length == 7) and (.palette.panel | length == 7)' \"${XDG_STATE_HOME:-$HOME/.local/state}/hornero/signal/scheme.json\""
+      equals: "true"
+      save: chromatic-scheme.json
+  - note: Chromatic surface contrast probe stays legible
+    contrast_probe:
+      name: chromatic-v3-panel-legibility
+      normalized: true
+      fg: {x: 0.015, y: 0.05}
+      bg: {x: 0.50, y: 0.50}
+      min_ratio: 3.0
+  - note: Zero QML errors across all four theme classes
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [signal-day, signal-alabaster, signal-high-contrast, signal-chromatic-v3]
+budget: {wall_s: 200, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

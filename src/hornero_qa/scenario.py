@@ -39,6 +39,7 @@ class Scenario:
     artifacts: dict[str, Any] = field(default_factory=dict)
     media: list[str] = field(default_factory=list)
     contrast_probes: list[dict[str, Any]] = field(default_factory=list)
+    record: dict[str, Any] = field(default_factory=dict)
     source: Path | None = None
     text: str = ""
 
@@ -56,8 +57,18 @@ class Scenario:
 
     @property
     def resolution(self) -> tuple[int, int]:
-        w, h = str(self.requires.get("resolution", "1280x800")).split("x")
+        raw = self.setup.get("resolution") or self.requires.get("resolution", "1280x800")
+        w, h = str(raw).split("x")
         return int(w), int(h)
+
+    @property
+    def motion_profile(self) -> str | None:
+        val = self.setup.get("motion_profile")
+        return str(val) if val is not None else None
+
+    @property
+    def record_enabled(self) -> bool:
+        return bool(self.record.get("enabled", False))
 
     @property
     def outputs(self) -> int:

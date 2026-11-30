@@ -13,6 +13,7 @@ import hashlib
 import json
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -185,7 +186,8 @@ class _Attempt:
             raise QAError(FailureClass.PRODUCT, "shell running but its IPC never answered")
         self.bundle.action("ready", serial=_markers(self.engine.serial_text()))
         self.settle()
-        self._verify_resolution(self.grab(0))
+        if "resolution" not in self.scenario.setup and self.scenario.resolution == (1280, 800):
+            self._verify_resolution(self.grab(0))
 
     def load_tokens(self) -> None:
         """Resolve Signal role tokens for the theme the shell is showing.
@@ -230,11 +232,26 @@ class _Attempt:
         # Product setup goes through the product CLI: if horneroctl cannot
         # apply a theme or layout, that is the product failing, not QA.
         cmds: list[tuple[str, FailureClass]] = []
+        raw_commands = list(s.get("commands", []))
+        cmd_blob = "\n".join(raw_commands)
+        needs_res_sync = "resolution" in s or (
+            "resolution" in self.scenario.requires
+            and self.scenario.outputs == 1
+            and self.scenario.resolution != (1280, 800)
+            and "hl.monitor" not in cmd_blob
+            and "niri msg output" not in cmd_blob
+        )
+        if needs_res_sync:
+            w, h = self.scenario.resolution
+            compositor = getattr(self.engine, "compositor", "hyprland")
+            cmds.append((_resolution_sync_command(compositor, w, h), FailureClass.HARNESS))
         if "theme" in s:
             cmds.append((f"horneroctl appearance theme set {_q(s['theme'])} --yes", FailureClass.PRODUCT))
         if "layout" in s:
             cmds.append((f"horneroctl shell preset apply {_q(s['layout'])} --yes", FailureClass.PRODUCT))
-        cmds += [(c, FailureClass.HARNESS) for c in s.get("commands", [])]
+        if "motion_profile" in s:
+            cmds.append((_motion_profile_command(str(s["motion_profile"])), FailureClass.PRODUCT))
+        cmds += [(c, FailureClass.HARNESS) for c in raw_commands]
         for cmd, cls in cmds:
             r = self.probe(cmd, timeout=60)
             self.bundle.action("setup", run=cmd, rc=r.rc, stdout=r.stdout[-400:], stderr=r.stderr[-400:])
@@ -244,10 +261,110 @@ class _Attempt:
                 out = (r.stdout + " " + r.stderr).strip()[-300:]
                 raise QAError(cls, f"setup failed (rc={r.rc}): {cmd}: {out}")
         if cmds:
-            # Presets/themes reload asynchronously; wait for the desktop to settle.
+            # Presets/themes/modes reload asynchronously; wait for the desktop to settle.
             time.sleep(0.5)
             self.settle(stable_s=1.5, timeout=30)
             self._verify_resolution(self.grab(0))
+
+    def start_recording(self) -> dict[str, Any] | None:
+        if not self.scenario.record_enabled:
+            return None
+        rec = self.scenario.record
+        profile = str(rec.get("profile", "youtube-fhd"))
+        default_fps = 30 if profile in ("website-preview", "lightweight") else 60
+        fps = int(rec.get("fps", default_fps))
+        raw_name = str(rec.get("output_name", f"{self.scenario.id.replace('/', '-')}.mkv"))
+        output_name = _q(raw_name)
+        if not output_name.endswith((".mkv", ".mp4", ".webm")):
+            output_name = f"{output_name}.mkv"
+        run_id = self.bundle.run["run_id"]
+        remote_path = f"/tmp/hornero-qa-{run_id}-{output_name}"
+        pid_file = f"/tmp/hornero-qa-{run_id}-rec.pid"
+        rec_log = f"/tmp/hornero-qa-{run_id}-rec.log"
+        if self.scenario.outputs > 1:
+            compositor = getattr(self.engine, "compositor", "hyprland")
+            if compositor == "niri":
+                out_expr = (
+                    'out=$(niri msg --json outputs | jq -r \'if type == "object" then '
+                    '(keys[0] // "Virtual-1") else (.[0].name // "Virtual-1") end\')'
+                )
+            else:
+                out_expr = "out=$(hyprctl monitors -j | jq -r '.[0].name // \"Virtual-1\"')"
+            rec_cmd = f'wf-recorder -o "$out" -r {fps} -f {shlex.quote(remote_path)}'
+            start_cmd = (
+                "command -v wf-recorder >/dev/null && "
+                f"{out_expr} && "
+                f"nohup {rec_cmd} "
+                f">{shlex.quote(rec_log)} 2>&1 </dev/null & echo $! > {shlex.quote(pid_file)}"
+            )
+        else:
+            start_cmd = (
+                "command -v wf-recorder >/dev/null && "
+                f"nohup wf-recorder -r {fps} -f {shlex.quote(remote_path)} "
+                f">{shlex.quote(rec_log)} 2>&1 </dev/null & echo $! > {shlex.quote(pid_file)}"
+            )
+        r = self.probe(start_cmd, timeout=15)
+        if r.rc == SSH_FAILED:
+            raise self._transport_error("start wf-recorder")
+        if r.rc != 0:
+            out = (r.stdout + " " + r.stderr).strip()[-300:]
+            raise QAError(FailureClass.HARNESS, f"failed to start wf-recorder (rc={r.rc}): {out}")
+        self.bundle.action(
+            "record_start",
+            profile=profile,
+            fps=fps,
+            output_name=output_name,
+            remote=remote_path,
+        )
+        return {
+            "profile": profile,
+            "fps": fps,
+            "output_name": output_name,
+            "remote_path": remote_path,
+            "pid_file": pid_file,
+        }
+
+    def stop_recording(self, state: dict[str, Any]) -> Path | None:
+        remote_path = str(state["remote_path"])
+        pid_file = str(state["pid_file"])
+        output_name = str(state["output_name"])
+        stop_cmd = (
+            f"if [ -f {shlex.quote(pid_file)} ]; then "
+            f"pid=$(cat {shlex.quote(pid_file)}); "
+            'kill -INT "$pid" 2>/dev/null || true; '
+            'for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done; '
+            f"rm -f {shlex.quote(pid_file)}; fi; "
+            f"test -s {shlex.quote(remote_path)}"
+        )
+        r = self.probe(stop_cmd, timeout=20)
+        if r.rc != 0:
+            self.bundle.action(
+                "record_error",
+                output_name=output_name,
+                rc=r.rc,
+                detail=(r.stdout + " " + r.stderr).strip()[-300:],
+            )
+            return None
+        rec_dir = self.bundle.root / "recordings"
+        rec_dir.mkdir(parents=True, exist_ok=True)
+        local_path = rec_dir / output_name
+        self.engine.fetch_file(remote_path, local_path)
+        self.probe(f"rm -f {shlex.quote(remote_path)}", timeout=10)
+        digest = _sha256_file(local_path)
+        sidecar = {
+            "schema": "hornero.qa.recording/1",
+            "file": local_path.name,
+            "sha256": digest,
+            "run_id": self.bundle.run["run_id"],
+            "scenario": self.bundle.run.get("scenario"),
+            "profile": state["profile"],
+            "fps": state["fps"],
+            "product": self.bundle.run.get("product", {}),
+            "environment": self.bundle.run.get("environment", {}),
+        }
+        local_path.with_suffix(".json").write_text(json.dumps(sidecar, indent=2) + "\n", encoding="utf-8")
+        self.bundle.action("record_stop", file=local_path.name, sha256=digest)
+        return local_path
 
     def steps(self) -> None:
         for i, step in enumerate(self.scenario.steps):
@@ -616,6 +733,41 @@ def _q(s: str) -> str:
     return s
 
 
+def _motion_profile_command(profile: str) -> str:
+    if profile not in ("expressive", "balanced", "performance", "reduced"):
+        raise QAError(FailureClass.HARNESS, f"unsupported motion_profile {profile!r}")
+    reduced = "True" if profile == "reduced" else "False"
+    py = (
+        "import json,os,pathlib; "
+        "base=os.environ.get('XDG_CONFIG_HOME',os.path.expanduser('~/.config')); "
+        "cfg=pathlib.Path(base)/'hornero'/'shell.json'; "
+        "cfg.parent.mkdir(parents=True,exist_ok=True); "
+        "d=json.loads(cfg.read_text(encoding='utf-8')) if cfg.exists() else {}; "
+        "app=d.setdefault('appearance',{}); "
+        f"app['motionProfile']={profile!r}; "
+        f"app['reducedMotion']={reduced}; "
+        "tmp=cfg.with_suffix('.json.tmp'); "
+        "tmp.write_text(json.dumps(d,indent=2)+'\\n',encoding='utf-8'); "
+        "os.replace(tmp,cfg)"
+    )
+    return f"python3 -c {shlex.quote(py)}"
+
+
+def _resolution_sync_command(compositor: str, width: int, height: int) -> str:
+    if width <= 0 or height <= 0:
+        raise QAError(FailureClass.HARNESS, f"invalid resolution {width}x{height}")
+    if compositor == "niri":
+        return (
+            'out=$(niri msg --json outputs | jq -r \'if type == "object" then (keys[0] // "Virtual-1") '
+            'else (.[0].name // "Virtual-1") end\') && '
+            f'niri msg output "$out" mode {width}x{height}'
+        )
+    return (
+        f'hyprctl eval \'hl.monitor({{ output = "Virtual-1", mode = "{width}x{height}@60", '
+        'position = "0x0", scale = 1 })\''
+    )
+
+
 def _markers(serial: str) -> list[str]:
     return [ln.strip() for ln in serial.splitlines() if ln.strip().startswith("HORNERO-")]
 
@@ -786,11 +938,13 @@ def run_once(
     )
     verdict, cls, reason = Verdict.PASS, None, "all proof checks passed"
     driver_end: str | None = None
+    recording_state: dict[str, Any] | None = None
     try:
         att.boot()
         att.deadline = time.monotonic() + scenario.wall_s
         att.setup()
         att.load_tokens()
+        recording_state = att.start_recording()
         if opts.driver:
             driver_end = att.drive(opts.driver)
         else:
@@ -810,6 +964,8 @@ def run_once(
         policy = scenario.artifacts
         if engine.alive():
             try:
+                if recording_state is not None:
+                    att.stop_recording(recording_state)
                 # Only a definite "not running" blames the product; an SSH
                 # transport failure is unknown and must not become a crash.
                 if cls in (None, FailureClass.PRODUCT) and att.shell_alive() is False:

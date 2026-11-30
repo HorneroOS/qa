@@ -1,0 +1,68 @@
+id: flows/flow-11-temporal-orbital-clock-calendar
+purpose: >-
+  Living Desktop Flow 11 (R5 / F#9): verify the unified Temporal Dashboard
+  (OrbitalClockWeather 24h ring, ClockCalendar popout, WeatherPopout, monthly
+  calendar navigation, and local .ics agenda integration via CalendarEvents).
+covers: [shell#763, shell#764]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+    - |
+      mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar"
+      cat > "${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/qa-agenda.ics" <<'ICS'
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      SUMMARY:Hornero QA Temporal Check
+      DTSTART:20261130T100000Z
+      DTEND:20261130T110000Z
+      END:VEVENT
+      END:VCALENDAR
+      ICS
+instruction: >-
+  Hover the bar clock to open the Clock/Calendar popout, inspect the Orbital
+  Clock/Weather widget and Dashboard temporal tab, and verify local .ics
+  agenda parsing without making unsolicited external network calls.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-11-temporal-orbital-clock-calendar.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - hover: {popout: clock, edge: left}
+  - wait: {stable: 0.8, timeout: 6}
+  - screenshot: flow-11-clock-calendar-popout
+  - hover: {away: true}
+  - key: super+d
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-11-dashboard-orbital
+  - key: escape
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
+proof:
+  - note: OrbitalClockWeather and CalendarEvents components exist in shell tree
+    probe:
+      run: "test -f \"$HOME/.config/quickshell/components/widgets/OrbitalClockWeather.qml\" && test -f \"$HOME/.config/quickshell/services/CalendarEvents.qml\" && echo ok"
+      equals: ok
+  - note: Local QA .ics calendar fixture is readable
+    probe:
+      run: "grep -F 'Hornero QA Temporal Check' \"${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/qa-agenda.ics\""
+      contains: "Hornero QA Temporal Check"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-11-clock-calendar-popout, flow-11-dashboard-orbital]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

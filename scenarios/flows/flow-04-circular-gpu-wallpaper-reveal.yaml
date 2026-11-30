@@ -1,0 +1,75 @@
+id: flows/flow-04-circular-gpu-wallpaper-reveal
+purpose: >-
+  Living Desktop Flow 4 (R4 / F#6): verify the GPU circular and multi-mode
+  wallpaper reveal transitions (circular, diagonal, aperture, crossfade,
+  scanline) across origins (cursor, thumbnail, center) plus rapid mid-flight
+  wallpaper switching without flicker or stalled transitions.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: cockpit-clear
+  theme: hornero-signal-night
+  motion_profile: expressive
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Configure circular reveal and switch wallpapers rapidly via IPC/UI, then
+  verify diagonal/aperture/crossfade/scanline modes complete cleanly with
+  wallpapertransition.frag.qsb and update the active wallpaper path.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-04-circular-gpu-wallpaper-reveal.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - note: Switch wallpaper transition mode to circular from cursor origin
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        bg = d.setdefault("background", {})
+        bg["wallpaperTransition"] = "circular"
+        bg["wallpaperTransitionOrigin"] = "cursor"
+        bg["wallpaperTransitionMs"] = 600
+        tmp = cfg.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - probe: {run: "qs ipc call wallpaper next", retry_s: 5}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-04-circular-reveal
+  - note: Rapid mid-flight switches across modes
+    probe: {run: "qs ipc call wallpaper next && qs ipc call wallpaper next && qs ipc call wallpaper prev", retry_s: 5}
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: flow-04-rapid-switch-settled
+proof:
+  - note: Compiled wallpapertransition.frag.qsb shader exists
+    probe:
+      run: "test -s \"$HOME/.config/quickshell/assets/shaders/wallpapertransition.frag.qsb\" && echo ok"
+      equals: ok
+  - note: Wallpaper transition config persisted and reported via wallpaper status
+    probe:
+      run: "qs ipc call wallpaper status | jq -r '[.transition, .origin] | join(\"/\")'"
+      equals: "circular/cursor"
+      save: wallpaper-reveal-status.json
+  - note: Active wallpaper path is non-empty after rapid switches
+    probe:
+      run: "test -n \"$(qs ipc call wallpaper get)\" && echo ok"
+      equals: ok
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-04-circular-reveal, flow-04-rapid-switch-settled]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

@@ -127,6 +127,20 @@
         "theme": {
           "type": "string"
         },
+        "motion_profile": {
+          "description": "Global Hornero Motion Profile applied to shell.json before steps start.",
+          "enum": [
+            "expressive",
+            "balanced",
+            "performance",
+            "reduced"
+          ]
+        },
+        "resolution": {
+          "description": "Explicit guest primary output resolution (WIDTHxHEIGHT) synced during setup.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*x[1-9][0-9]*$"
+        },
         "commands": {
           "type": "array",
           "items": {
@@ -205,6 +219,29 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/contrast_probe"
+      }
+    },
+    "record": {
+      "description": "Optional in-guest video recording configuration exported to bundle recordings/.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "output_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
       }
     }
   },

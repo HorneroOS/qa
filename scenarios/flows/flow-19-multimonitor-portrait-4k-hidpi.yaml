@@ -1,0 +1,59 @@
+id: flows/flow-19-multimonitor-portrait-4k-hidpi
+purpose: >-
+  Living Desktop Flow 19 (R7, R8 / F#12): verify mixed-DPI two-output setup
+  (Virtual-1 at 1920x1080@1.0x and Virtual-2 at 1920x1080@1.5x) with per-head
+  bar rendering, launcher targeting, and popout alignment without clipping or
+  pointer offset errors.
+covers: [qa#25, qa#88]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 2
+  resolution: 1920x1080
+setup:
+  layout: cockpit-clear
+  theme: hornero-signal-night
+  motion_profile: balanced
+  commands:
+    - "qs ipc call experience set everyday"
+    - >-
+      hyprctl eval 'hl.monitor({ output = "Virtual-1", mode = "1920x1080@60", position = "0x0", scale = 1 })'
+    - >-
+      hyprctl eval 'hl.monitor({ output = "Virtual-2", mode = "1920x1080@60", position = "1920x0", scale = 1.5 })'
+instruction: >-
+  Verify mixed-DPI dual-output rendering across Virtual-1 (1.0x) and Virtual-2
+  (1.5x), open the launcher, and confirm both outputs carry correctly aligned
+  bars and crisp surfaces.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-19-multimonitor-portrait-4k-hidpi.mkv
+steps:
+  - wait: {stable: 1.2, timeout: 10}
+  - screenshot: flow-19-mixed-dpi-idle
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-19-mixed-dpi-launcher
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+proof:
+  - note: Both Virtual-1 (scale 1) and Virtual-2 (scale 1.5) are active
+    probe:
+      run: "hyprctl monitors -j | jq -c '[.[] | {name,scale}] | sort_by(.name)'"
+      equals: '[{"name":"Virtual-1","scale":1},{"name":"Virtual-2","scale":1.5}]'
+      save: monitors-mixed-dpi.json
+  - note: Both outputs render two Cockpit Clear bars
+    probe:
+      run: "qs ipc call debug bars | jq -c '[.[] | select(.visible)] | group_by(.screen) | map(length) | sort'"
+      equals: '[2,2]'
+      save: bars-mixed-dpi.json
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-19-mixed-dpi-idle, flow-19-mixed-dpi-launcher]
+budget: {wall_s: 180, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

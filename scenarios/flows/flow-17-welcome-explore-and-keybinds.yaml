@@ -1,0 +1,68 @@
+id: flows/flow-17-welcome-explore-and-keybinds
+purpose: >-
+  Living Desktop Flow 17 (R6 / F#5, F#16): verify Hornero Welcome 3-mode
+  navigation (First Flight, Explore Hornero with non-destructive preview
+  revert, What's New via Ctrl+1/2/3), and Keybinds overlay live search filter.
+covers: [shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open Welcome Center, switch between First Flight, Explore Hornero, and What's
+  New via Ctrl+1/2/3, dismiss with hierarchical Escape, then open Keybinds
+  overlay and filter shortcuts live.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-17-welcome-explore-and-keybinds.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe: {run: "qs ipc call welcome open arrival >/dev/null && qs ipc call welcome status | jq -r '[.open, .mode] | join(\"/\")'", equals: "true/first-flight", retry_s: 6}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-17-welcome-first-flight
+  - key: ctrl+2
+  - probe: {run: "qs ipc call welcome status | jq -r .mode", equals: explore, retry_s: 5}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-17-welcome-explore
+  - key: ctrl+3
+  - probe: {run: "qs ipc call welcome status | jq -r .mode", equals: whats-new, retry_s: 5}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-17-welcome-whats-new
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+  - key: escape
+  - probe: {run: "qs ipc call welcome status | jq -r .open", equals: "false", retry_s: 5}
+  - probe: {run: "qs ipc call keybinds open launcher && qs ipc call keybinds isOpen", equals: "true", retry_s: 5}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-17-keybinds-filtered
+  - key: escape
+  - probe: {run: "qs ipc call keybinds isOpen", equals: "false", retry_s: 5}
+proof:
+  - note: Welcome closed with previewDirty=false (non-destructive)
+    probe:
+      run: "qs ipc call welcome status"
+      json: previewDirty
+      equals: "false"
+      save: welcome-status.json
+  - note: Keybinds overlay closed cleanly
+    probe:
+      run: "qs ipc call keybinds isOpen"
+      equals: "false"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-17-welcome-first-flight, flow-17-welcome-explore, flow-17-welcome-whats-new, flow-17-keybinds-filtered]
+budget: {wall_s: 180, max_actions: 35}
+artifacts: {screenshots: always, logs: always}

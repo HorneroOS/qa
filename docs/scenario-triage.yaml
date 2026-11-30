@@ -832,3 +832,111 @@ scenarios:
     decision: fix
     rationale: "Hornero Apps & Signal Flight Welcome acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/shell#752 and HorneroOS/shell#753 (horneroctl --json store queries, search-over-detail clearing, font-scaled cards, Welcome Ctrl+1/2/3 mode switching, and hierarchical Escape). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
+  flows/flow-01-motion-profiles:
+    decision: fix
+    rationale: "Living Desktop Flow 1 acceptance (NOT RUN in tracked KVM bundle yet): exercises expressive, balanced, performance, and reduced motionProfile presets plus Reduced Motion zero-morph verification. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-02-bar-presets-popouts:
+    decision: fix
+    rationale: "Living Desktop Flow 2 acceptance (NOT RUN in tracked KVM bundle yet): switches across horizontal, vertical, floating, and clear bar presets and verifies AnchoredSurface popout travel and cockpit-clear contrast. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-03-diagonal-wallpaper-carousel:
+    decision: fix
+    rationale: "Living Desktop Flow 3 acceptance (NOT RUN in tracked KVM bundle yet): exercises diagonal parallelogram wallpaper carousel navigation and FloatingToolbar search. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-04-circular-gpu-wallpaper-reveal:
+    decision: fix
+    rationale: "Living Desktop Flow 4 acceptance (NOT RUN in tracked KVM bundle yet): exercises circular GPU wallpaper reveal transitions and rapid mid-flight switching. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-05-wallpaper-discovery-slideshow:
+    decision: fix
+    rationale: "Living Desktop Flow 5 acceptance (NOT RUN in tracked KVM bundle yet): verifies offline-safe remote wallpaper discovery and slideshow readiness without unsolicited network calls. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-06-themes-chromatic-light-dark:
+    decision: fix
+    rationale: "Living Desktop Flow 6 acceptance (NOT RUN in tracked KVM bundle yet): cycles Signal Night, Signal Day, Alabaster, High Contrast, and Chromatic v3 with contrast probes. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-07-bluetooth-radar-and-list:
+    decision: fix
+    rationale: "Living Desktop Flow 7 acceptance (NOT RUN in tracked KVM bundle yet): verifies radial Bluetooth RadarOrbit popout and Control Center pane with honest no-adapter handling. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-08-wifi-signal-and-battery-ring:
+    decision: fix
+    rationale: "Living Desktop Flow 8 acceptance (NOT RUN in tracked KVM bundle yet): verifies radial Wi-Fi signal popout, circular Battery indicator, and Power pane. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-09-liquid-volume-mixer-and-eq:
+    decision: fix
+    rationale: "Living Desktop Flow 9 acceptance (NOT RUN in tracked KVM bundle yet): verifies LiquidGauge audio popout, Audio mixer tabs, and 10-band PipeWire EQ CLI contract. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-10-media-vinyl-lyrics-cava:
+    decision: fix
+    rationale: "Living Desktop Flow 10 acceptance (NOT RUN in tracked KVM bundle yet): verifies VinylDisc media player mode, Cava idle suspension, and synced Lyrics contracts. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-11-temporal-orbital-clock-calendar:
+    decision: fix
+    rationale: "Living Desktop Flow 11 acceptance (NOT RUN in tracked KVM bundle yet): verifies OrbitalClockWeather, ClockCalendar popout, and local .ics agenda parsing. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-12-displays-visual-map-15s-rollback:
+    decision: fix
+    rationale: "Living Desktop Flow 12 acceptance (NOT RUN in tracked KVM bundle yet): verifies Control Center DisplaysPane, Night Light pane, and 15s rollback contract. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-13-workstation-insights-privacy:
+    decision: fix
+    rationale: "Living Desktop Flow 13 acceptance (NOT RUN in tracked KVM bundle yet): verifies WorkstationInsights telemetry charts and zero secret/token exposure. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-14-launcher-fx-websearch-apps:
+    decision: fix
+    rationale: "Living Desktop Flow 14 acceptance (NOT RUN in tracked KVM bundle yet): verifies Launcher unit/FX/search prefixes and Hornero Apps provenance window. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-15-areapicker-ocr-and-color:
+    decision: fix
+    rationale: "Living Desktop Flow 15 acceptance (NOT RUN in tracked KVM bundle yet): verifies AreaPicker overlay and local OCR/Color CLI contracts. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-16-notifications-osd-and-lock:
+    decision: fix
+    rationale: "Living Desktop Flow 16 acceptance (NOT RUN in tracked KVM bundle yet): verifies in-place notification updates, urgent DND bypass, and Lock screen privacy redaction. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-17-welcome-explore-and-keybinds:
+    decision: fix
+    rationale: "Living Desktop Flow 17 acceptance (NOT RUN in tracked KVM bundle yet): verifies Welcome 3-mode navigation, non-destructive preview cleanup, and Keybinds search overlay. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-18-companions-pixelart-and-plugins:
+    decision: fix
+    rationale: "Living Desktop Flow 18 acceptance (NOT RUN in tracked KVM bundle yet): verifies Companion pixel-art crispness, PluginKit motion inheritance, and ExtensionComposition policy. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-19-multimonitor-portrait-4k-hidpi:
+    decision: fix
+    rationale: "Living Desktop Flow 19 acceptance (NOT RUN in tracked KVM bundle yet): verifies mixed-DPI dual-output bar and launcher alignment. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  flows/flow-20-compositor-parity-niri-a11y:
+    decision: fix
+    rationale: "Living Desktop Flow 20 acceptance (NOT RUN in tracked KVM bundle yet): verifies Niri parity, Exclusive focus click-outside dismissal, and High Contrast AA contrast probe. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  themes/signal-alabaster-and-chromatic:
+    decision: fix
+    rationale: "Theme matrix acceptance (NOT RUN in tracked KVM bundle yet): exercises Signal Day, Signal Alabaster, High Contrast, and Chromatic v3 with active contrast probes. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  layouts/gallery-floating-island:
+    decision: fix
+    rationale: "Preset gallery acceptance (NOT RUN in tracked KVM bundle yet): completes 16/16 bar preset matrix with floating-island geometry check. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  layouts/gallery-productivity:
+    decision: fix
+    rationale: "Preset gallery acceptance (NOT RUN in tracked KVM bundle yet): completes 16/16 bar preset matrix with productivity geometry check. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  visual/portrait-1080x1920:
+    decision: fix
+    rationale: "Portrait display acceptance (NOT RUN in tracked KVM bundle yet): verifies 1080x1920 portrait output resolution sync and bar bounds. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  motion/profiles-matrix:
+    decision: fix
+    rationale: "Global motion profiles matrix acceptance (NOT RUN in tracked KVM bundle yet): exercises all 4 appearance.motionProfile values and idle CPU suspension. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Living Desktop ready image."
+  compositors/niri-living-desktop-parity:
+    decision: fix
+    rationale: "Niri Living Desktop parity acceptance (NOT RUN in tracked KVM bundle yet): verifies Niri focus dismissal, Wallpaper Gallery, and theme switching. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Niri Living Desktop ready image."
+  compositors/niri-multimonitor:
+    decision: fix
+    rationale: "Niri multi-monitor acceptance (NOT RUN in tracked KVM bundle yet): verifies two-output Niri rendering with Cockpit Clear bars. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Niri Living Desktop ready image."

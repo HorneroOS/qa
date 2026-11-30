@@ -1,0 +1,74 @@
+id: motion/profiles-matrix
+purpose: >-
+  Global Motion Profiles & idle suspension matrix (R3, R7 / F#3, F#11):
+  exercises all four appearance.motionProfile values (expressive, balanced,
+  performance, reduced) in shell.json, validates derived motion parameters in
+  Appearance.qml, and verifies low idle CPU suspension when surfaces close.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Test all four motionProfile values (expressive, balanced, performance,
+  reduced), confirm reduced stops spatial morphs, and measure idle CPU after
+  surfaces are dismissed.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: motion-expressive
+  - probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        for prof in ("balanced", "performance", "reduced"):
+            d = json.loads(cfg.read_text(encoding="utf-8"))
+            d.setdefault("appearance", {})["motionProfile"] = prof
+            d["appearance"]["reducedMotion"] = (prof == "reduced")
+            tmp = cfg.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - wait: {stable: 1.0, timeout: 8}
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - screenshot: motion-reduced-launcher
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - wait: {stable: 1.5, timeout: 8}
+proof:
+  - note: Final persisted profile is reduced
+    probe:
+      run: "jq -er '.appearance.motionProfile' \"${XDG_CONFIG_HOME:-$HOME/.config}/hornero/shell.json\""
+      equals: "reduced"
+  - note: Appearance.qml defines profileScale and ambientIntensity for all four profiles
+    probe:
+      run: "grep -F 'profileScale' \"$HOME/.config/quickshell/config/Appearance.qml\" && grep -F 'ambientIntensity' \"$HOME/.config/quickshell/config/Appearance.qml\""
+      contains: "ambientIntensity"
+  - note: Idle quickshell CPU usage stays below 10% after closing drawers
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        pid = subprocess.check_output(["bash", "-lc", "pgrep -x quickshell || pgrep -x -o qs"], text=True).strip().splitlines()[0]
+        cpu = float(subprocess.check_output(["ps", "-o", "%cpu=", "-p", pid], text=True).strip())
+        print(json.dumps({"cpu_percent": cpu}))
+        PY
+      max_cpu_percent: 10
+      save: motion-idle-cpu.json
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [motion-expressive, motion-reduced-launcher]
+budget: {wall_s: 160, max_actions: 25}
+artifacts: {screenshots: always, logs: always}
