@@ -1,0 +1,296 @@
+{
+  "schema": "hornero.qa.visual-evidence/1",
+  "environment": "offscreen/no-hardware",
+  "limitations": [
+    "offscreen only: no real GPU, compositor frame clock, refresh rate, frame-time or 120 Hz claim",
+    "intermediate frames are grabToImage stills from the shell harness, not compositor frames",
+    "wallpaper gallery PanelWindow scene may not render offscreen; failure is recorded, not mocked"
+  ],
+  "shell": "shell-main",
+  "scenes": [
+    {
+      "id": "workspace-plate",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "bash tests/render/render.sh <ws-tree> presets/cockpit.json - - 1280 800 1 workspace-plate.png  # WSACTIVE=1 QT_QPA_PLATFORM=offscreen (via render.sh)",
+      "png": "workspace-plate.png",
+      "image": {
+        "exists": true,
+        "bytes": 21858,
+        "sha256": "ee7be627427d5005159d8cc2bed67379a3f6188d131dffba2fba2c952ffc5aa6",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 55.384,
+        "blank": false
+      },
+      "warnings": [
+        "\u001b[33m  WARN\u001b[0m: \u001b[31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "\u001b[33m  WARN\u001b[0m: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @modules/bar/Bar.qml[199:-1]: TypeError: Cannot read property 'ownerSpec' of null",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "\u001b[33m  WARN\u001b[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "\u001b[33m  WARN\u001b[97m quickshell.dbus.objectmanager\u001b[0m: Failed to create DBusObjectManagerInterface for \"org.bluez\" \"/\" : QDBusError(\"\", \"\")",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @modules/bar/Bar.qml[199:-1]: TypeError: Cannot read property 'ownerSpec' of null",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @modules/bar/Bar.qml[199:-1]: TypeError: Cannot read property 'ownerSpec' of null",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[589:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/wallpaper/monitors.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/wallpaper/slideshow.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[532:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/wallpaper/favorites.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[745:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/wallpaper/path failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @services/Compositor.qml[138:-1]: TypeError: Property 'workspacesForScreen' of object HyprBackend_QMLTYPE_146(0x7f52452d0900) is not a function",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/signal/scheme.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/state/hornero/experience.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Weather.qml[363:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405529/cache/hornero/weather/forecast.json failed: File does not exist."
+      ],
+      "warning_count": 17,
+      "log_tail": "23 1 StatusIcons_QMLTYPE_302(0x7f521652bf60)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY tray true 0 23 1 Tray_QMLTYPE_267(0x7f5215275f80)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY extensions true 8 23 1 ExtensionsIsland_QMLTYPE_406(0x7f5215277720)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY power true 27 27 1 Power_QMLTYPE_322(0x7f5215279160)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY clock true 159 25 1 Clock_QMLTYPE_405(0x7f5215338ea0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY weather true 0 0 1 WeatherChip_QMLTYPE_293(0x7f521533d200)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY logo true 24 24 1 OsIcon_QMLTYPE_400(0x7f52154301e0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY quickActions true 81 27 1 QuickActions_QMLTYPE_316(0x7f5215433580)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY audioSlider true 127 23 1 InlineSlider_QMLTYPE_402(0x7f5215579d00)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY brightnessSlider false 127 23 1 InlineSlider_QMLTYPE_402(0x7f521559ba00)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY kbLayout true 23 20 1 KbLayout_QMLTYPE_370(0x7f5215593cc0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY resources true 320 20 1 Resources_QMLTYPE_371(0x7f521567d260)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY battery true 0 0 1 Battery_QMLTYPE_301(0x7f52206cd9e0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY media false 0 0 1 Media_QMLTYPE_323(0x7f52156815c0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY workspaces true 116 22 1 Workspaces_QMLTYPE_324(0x7f52157b6680)\nA connection to the bus can't be made\nOK ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/workspace-plate.png\n"
+    },
+    {
+      "id": "panel-light",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "bash tests/render/render.sh <ws-tree> <light-preset theme=hornero-signal-day> - - 1280 800 1 panel-light.png",
+      "png": "panel-light.png",
+      "image": {
+        "exists": true,
+        "bytes": 17095,
+        "sha256": "b6bf6693d0a6e47949ccd5be51997315fbbdde1f3281a06f5353077aea67f8af",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 66.599,
+        "blank": false
+      },
+      "warnings": [
+        "\u001b[33m  WARN\u001b[0m: \u001b[31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "\u001b[33m  WARN\u001b[0m: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @modules/bar/Bar.qml[199:-1]: TypeError: Cannot read property 'ownerSpec' of null",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "\u001b[33m  WARN\u001b[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "\u001b[33m  WARN\u001b[97m quickshell.dbus.objectmanager\u001b[0m: Failed to create DBusObjectManagerInterface for \"org.bluez\" \"/\" : QDBusError(\"\", \"\")",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[745:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/wallpaper/path failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/wallpaper/slideshow.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[532:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/wallpaper/favorites.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[589:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/wallpaper/monitors.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @services/Compositor.qml[138:-1]: TypeError: Property 'workspacesForScreen' of object HyprBackend_QMLTYPE_146(0x7fa9928d09e0) is not a function",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/signal/scheme.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405713/state/hornero/experience.json failed: File does not exist."
+      ],
+      "warning_count": 14,
+      "log_tail": "s\":[{\"x\":0,\"y\":0,\"w\":34,\"h\":34,\"vertical\":true,\"glyphs\":0,\"gx\":0,\"gy\":0,\"gw\":0,\"gh\":0,\"nx\":13,\"nw\":9,\"ny\":11.5,\"nh\":11},{\"x\":0,\"y\":36,\"w\":34,\"h\":34,\"vertical\":true,\"glyphs\":0,\"gx\":0,\"gy\":0,\"gw\":0,\"gh\":0,\"nx\":13,\"nw\":9,\"ny\":11.5,\"nh\":11},{\"x\":0,\"y\":72,\"w\":34,\"h\":34,\"vertical\":true,\"glyphs\":0,\"gx\":0,\"gy\":0,\"gw\":0,\"gh\":0,\"nx\":13,\"nw\":9,\"ny\":11.5,\"nh\":11},{\"x\":0,\"y\":108,\"w\":34,\"h\":34,\"vertical\":true,\"glyphs\":0,\"gx\":0,\"gy\":0,\"gw\":0,\"gh\":0,\"nx\":13,\"nw\":9,\"ny\":11.5,\"nh\":11},{\"x\":0,\"y\":144,\"w\":34,\"h\":34,\"vertical\":true,\"glyphs\":0,\"gx\":0,\"gy\":0,\"gw\":0,\"gh\":0,\"nx\":13,\"nw\":9,\"ny\":11.5,\"nh\":11}],\"cross\":34}\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY clock true 24 63 1 Clock_QMLTYPE_263(0x7fa97caa7920)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY statusIcons true 42 176 1 StatusIcons_QMLTYPE_284(0x7fa97cbd2020)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY tray true 42 0 1 Tray_QMLTYPE_376(0x7fa96dd66760)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY extensions true 42 8 1 ExtensionsIsland_QMLTYPE_312(0x7fa96dd68b40)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY power true 27 27 1 Power_QMLTYPE_382(0x7fa96dd6a580)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY activeWindow true 42 42 1 ActiveWindow_QMLTYPE_296(0x7fa963749560)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY logo true 24 24 1 OsIcon_QMLTYPE_318(0x7fa96379aee0)\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: ENTRY workspaces true 42 186 1 Workspaces_QMLTYPE_321(0x7fa96379ea60)\nA connection to the bus can't be made\nOK ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/panel-light.png\n"
+    },
+    {
+      "id": "workspace-morph",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "WSACTIVE=1 WSTO=4 HFRAMES=workspace-morph-frames HFRAMEMS=200 HFRAMECOUNT=6 bash tests/render/render.sh <ws-tree> <morph-preset scale=10> - - 1280 800 1 workspace-morph.png",
+      "png": "workspace-morph.png",
+      "image": {
+        "exists": true,
+        "bytes": 19476,
+        "sha256": "9d38a4aa81334af5720ca51c02d5055fb07857c255ebbb904c055329561cf561",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 57.582,
+        "blank": false
+      },
+      "warnings": [
+        "\u001b[33m  WARN\u001b[0m: \u001b[31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "\u001b[33m  WARN\u001b[0m: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @modules/bar/Bar.qml[199:-1]: TypeError: Cannot read property 'ownerSpec' of null",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "\u001b[33m  WARN\u001b[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "\u001b[33m  WARN\u001b[97m quickshell.dbus.objectmanager\u001b[0m: Failed to create DBusObjectManagerInterface for \"org.bluez\" \"/\" : QDBusError(\"\", \"\")",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[589:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/wallpaper/monitors.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/wallpaper/slideshow.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[532:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/wallpaper/favorites.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Wallpapers.qml[745:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/wallpaper/path failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @services/Compositor.qml[138:-1]: TypeError: Property 'workspacesForScreen' of object HyprBackend_QMLTYPE_148(0x7f1b38ae4900) is not a function",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/signal/scheme.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2405873/state/hornero/experience.json failed: File does not exist."
+      ],
+      "warning_count": 14,
+      "log_tail": "s\":3,\"visible\":true,\"x\":11.5,\"y\":135,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":146.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":4,\"visible\":true,\"x\":11.5,\"y\":171,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":182.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":5,\"visible\":true,\"x\":11.5,\"y\":207,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":218.5,\"nw\":9,\"nh\":11,\"gap\":false}],\"vertical\":true,\"edge\":\"left\",\"receded\":false,\"ink\":\"#e6ebf1\",\"inkMuted\":\"#a9b7c6\",\"plate\":{\"x\":11.5,\"y\":80.37057961353165,\"w\":34,\"h\":127.39624504038548,\"len\":127.39624504038548,\"rest\":34,\"start\":17.37057961353164,\"end\":144.76682465391713}},\"done\":{\"t\":1236,\"cells\":[{\"ws\":1,\"visible\":true,\"x\":11.5,\"y\":63,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":74.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":2,\"visible\":true,\"x\":11.5,\"y\":99,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":110.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":3,\"visible\":true,\"x\":11.5,\"y\":135,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":146.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":4,\"visible\":true,\"x\":11.5,\"y\":171,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":182.5,\"nw\":9,\"nh\":11,\"gap\":false},{\"ws\":5,\"visible\":true,\"x\":11.5,\"y\":207,\"w\":34,\"h\":34,\"nx\":24.5,\"ny\":218.5,\"nw\":9,\"nh\":11,\"gap\":false}],\"vertical\":true,\"edge\":\"left\",\"receded\":false,\"ink\":\"#e6ebf1\",\"inkMuted\":\"#a9b7c6\",\"plate\":{\"x\":11.5,\"y\":80.37057961353165,\"w\":34,\"h\":127.39624504038548,\"len\":127.39624504038548,\"rest\":34,\"start\":17.37057961353164,\"end\":144.76682465391713}}}\nA connection to the bus can't be made\nOK ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/workspace-morph.png\n",
+      "frames": [
+        {
+          "exists": true,
+          "bytes": 18830,
+          "sha256": "9a7fbc8aa8c72f06c6a1f32dade37ab49ee630ffed4f965f7167d3e451bf98ab",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.656,
+          "blank": false,
+          "file": "frame-00.png"
+        },
+        {
+          "exists": true,
+          "bytes": 18467,
+          "sha256": "cd80db49cad613ac415bff5574937eb82092f2d1bd90deca37bb79b753d6e888",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.703,
+          "blank": false,
+          "file": "frame-01.png"
+        },
+        {
+          "exists": true,
+          "bytes": 18585,
+          "sha256": "e1e99cd9997162eb0d6488900771c90d58937836b10d2b3ae5d7b038601394c2",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.737,
+          "blank": false,
+          "file": "frame-02.png"
+        },
+        {
+          "exists": true,
+          "bytes": 18452,
+          "sha256": "d2e2c7db7a08b10d1e889e84c7b01d166c6e831fe92a7c5eda45d3d9dde7f8ea",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.753,
+          "blank": false,
+          "file": "frame-03.png"
+        },
+        {
+          "exists": true,
+          "bytes": 18446,
+          "sha256": "ffc79ed338101747b0069d592a4743a0369f2bf929544e2bb6f1c790b9b547b2",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.758,
+          "blank": false,
+          "file": "frame-04.png"
+        },
+        {
+          "exists": true,
+          "bytes": 18465,
+          "sha256": "d78e71da6123f053f3864b621c8b508398f0845cd5756e279d95c28e230afb14",
+          "width": 1280,
+          "height": 800,
+          "mean_luminance": 57.753,
+          "blank": false,
+          "file": "frame-05.png"
+        }
+      ]
+    },
+    {
+      "id": "dashboard-dark",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "bash tests/render/render.sh <dash-tree> <preset theme=hornero-signal-night> - - 1280 800 1 dashboard-dark.png",
+      "png": "dashboard-dark.png",
+      "image": {
+        "exists": true,
+        "bytes": 98179,
+        "sha256": "f0afe4d06cb368b928ce5977ef46c7f994c3c463b1590aeb4addfabf4dace442",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 27.315,
+        "blank": false
+      },
+      "warnings": [
+        "\u001b[33m  WARN\u001b[0m: \u001b[31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "\u001b[33m  WARN\u001b[0m: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "\u001b[33m  WARN\u001b[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "\u001b[33m  WARN\u001b[0m: CachingImageManager::sha256sum: failed to open \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/home/.face\"",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML Component at @components/widgets/VinylDisc.qml[101:21]: Delegate must be of Item type",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML Component at @components/widgets/VinylDisc.qml[101:21]: Delegate must be of Item type",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @utils/SysInfo.qml[22:-1]: TypeError: Cannot call method 'split' of null",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/signal/scheme.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/experience.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Weather.qml[363:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/cache/hornero/weather/forecast.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/CalendarEvents.qml[419:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/data/hornero/calendar/local.ics failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/CalendarEvents.qml[389:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/calendar/config.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Lyrics.qml[215:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/lyrics/config.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[0m: CachingImageManager::createCache: failed to read \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/home/.face\"",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML CachingImage at @modules/dashboard/dash/User.qml[78:13]: Cannot open: file://~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/home/.face"
+      ],
+      "warning_count": 17,
+      "log_tail": "repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/calendar/config.json failed: File does not exist.\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Lyrics.qml[215:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/state/hornero/lyrics/config.json failed: File does not exist.\n\u001b[33m  WARN\u001b[0m: CachingImageManager::createCache: failed to read \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/home/.face\"\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML CachingImage at @modules/dashboard/dash/User.qml[78:13]: Cannot open: file://~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406063/home/.face\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: DASHPROBE {\"w\":1064,\"h\":617,\"frames\":[{\"title\":\"Clock\",\"channel\":\"01\",\"x\":0,\"y\":0,\"w\":336,\"h\":203},{\"title\":\"Station\",\"channel\":\"02\",\"x\":348,\"y\":0,\"w\":404,\"h\":203},{\"title\":\"Deck\",\"channel\":\"03\",\"x\":764,\"y\":0,\"w\":300,\"h\":617},{\"title\":\"\",\"channel\":\"\",\"x\":0,\"y\":215,\"w\":336,\"h\":340},{\"title\":\"Resources\",\"channel\":\"04\",\"x\":348,\"y\":215,\"w\":404,\"h\":340},{\"title\":\"\",\"channel\":\"\",\"x\":0,\"y\":567,\"w\":752,\"h\":50}]}\nA connection to the bus can't be made\nOK ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/dashboard-dark.png\n"
+    },
+    {
+      "id": "dashboard-light",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "bash tests/render/render.sh <dash-tree> <preset theme=hornero-signal-day> - - 1280 800 1 dashboard-light.png",
+      "png": "dashboard-light.png",
+      "image": {
+        "exists": true,
+        "bytes": 98482,
+        "sha256": "d2d0966ba1defc5073894ad6ee6263c3ee35835a5250548cc406d44c3af799a5",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 165.774,
+        "blank": false
+      },
+      "warnings": [
+        "\u001b[33m  WARN\u001b[0m: \u001b[31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "\u001b[33m  WARN\u001b[0m: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "\u001b[33m  WARN\u001b[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "\u001b[33m  WARN\u001b[97m quickshell.I3.ipc\u001b[0m: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "\u001b[33m  WARN\u001b[0m: CachingImageManager::sha256sum: failed to open \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/home/.face\"",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML Component at @components/widgets/VinylDisc.qml[101:21]: Delegate must be of Item type",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML Component at @components/widgets/VinylDisc.qml[101:21]: Delegate must be of Item type",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @utils/SysInfo.qml[22:-1]: TypeError: Cannot call method 'split' of null",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/state/hornero/signal/scheme.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/state/hornero/experience.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Weather.qml[363:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/cache/hornero/weather/forecast.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/CalendarEvents.qml[419:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/data/hornero/calendar/local.ics failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/CalendarEvents.qml[389:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/state/hornero/calendar/config.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML FileView at @services/Lyrics.qml[215:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/state/hornero/lyrics/config.json failed: File does not exist.",
+        "\u001b[33m  WARN\u001b[0m: CachingImageManager::createCache: failed to read \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/home/.face\"",
+        "\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML CachingImage at @modules/dashboard/dash/User.qml[78:13]: Cannot open: file://~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/home/.face"
+      ],
+      "warning_count": 17,
+      "log_tail": "dence/visual-offscreen-2026-12-01/scratch/xdg-2406178/state/hornero/lyrics/config.json failed: File does not exist.\n\u001b[33m  WARN\u001b[0m: CachingImageManager::createCache: failed to read \"~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/home/.face\"\ndbus-daemon[2406189]: [session uid=1000 pid=2406189 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.2' (uid=1000 pid=2406214 comm=\"/usr/bin/gsettings monitor org.gnome.desktop.inter\")\ndbus-daemon[2406189]: [session uid=1000 pid=2406189 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: QML CachingImage at @modules/dashboard/dash/User.qml[78:13]: Cannot open: file://~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/scratch/xdg-2406178/home/.face\n\u001b[34m DEBUG\u001b[97m qml\u001b[0m: DASHPROBE {\"w\":1064,\"h\":617,\"frames\":[{\"title\":\"Clock\",\"channel\":\"01\",\"x\":0,\"y\":0,\"w\":336,\"h\":203},{\"title\":\"Station\",\"channel\":\"02\",\"x\":348,\"y\":0,\"w\":404,\"h\":203},{\"title\":\"Deck\",\"channel\":\"03\",\"x\":764,\"y\":0,\"w\":300,\"h\":617},{\"title\":\"\",\"channel\":\"\",\"x\":0,\"y\":215,\"w\":336,\"h\":340},{\"title\":\"Resources\",\"channel\":\"04\",\"x\":348,\"y\":215,\"w\":404,\"h\":340},{\"title\":\"\",\"channel\":\"\",\"x\":0,\"y\":567,\"w\":752,\"h\":50}]}\nA connection to the bus can't be made\nOK ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/dashboard-light.png\n"
+    },
+    {
+      "id": "network-radar",
+      "status": "pass",
+      "environment": "offscreen/no-hardware",
+      "command": "PO_NAME=network PO_EDGE=top PO_STYLE=attached QT_QPA_PLATFORM=offscreen dbus-run-session -- qs -p <popout-tree> --no-duplicate  # shell tests/qml/popouts/harness.qml",
+      "png": "network-radar.png",
+      "image": {
+        "exists": true,
+        "bytes": 25942,
+        "sha256": "566b4b63bb7ffef48643f6c5ccb31756ab84abdd9077ccf871b3ac5f508c19a0",
+        "width": 1280,
+        "height": 800,
+        "mean_luminance": 24.171,
+        "blank": false
+      },
+      "warnings": [
+        "WARN: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.",
+        "WARN: Detected locale \"C\" with character encoding \"ANSI_X3.4-1968\", which is not UTF-8.",
+        "WARN: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.",
+        "WARN quickshell.I3.ipc: $I3SOCK is unset. Trying $SWAYSOCK.",
+        "WARN quickshell.I3.ipc: $SWAYSOCK and I3SOCK are unset. Cannot connect to socket.",
+        "WARN scene: QML FileView at @services/Signal.qml[551:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/state/hornero/signal/scheme.json failed: File does not exist.",
+        "WARN scene: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/state/hornero/experience.json failed: File does not exist.",
+        "WARN scene: QML FileView at @services/Weather.qml[363:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/cache/hornero/weather/forecast.json failed: File does not exist."
+      ],
+      "warning_count": 8,
+      "log_tail": ": Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/state/hornero/signal/scheme.json failed: File does not exist.\n  WARN scene: QML FileView at @services/Experience.qml[530:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/state/hornero/experience.json failed: File does not exist.\n  WARN scene: QML FileView at @services/Weather.qml[363:5]: Read of ~/.ai-workspace/repos/horneroos-wt-qa-visual-evidence/docs/evidence/visual-offscreen-2026-12-01/work/popout-network/xdg/cache/hornero/weather/forecast.json failed: File does not exist.\n DEBUG qml: POPO {\"open\":{\"edge\":\"top\",\"style\":\"attached\",\"name\":\"network\",\"sw\":1280,\"sh\":800,\"phase\":\"open\",\"rect\":[760,40,352,306],\"target\":[760,40,352,306],\"trigger\":[921.5999999999999,6,28,28],\"slab\":[0,0,1280,40],\"notch\":[true,161.5999999999999,28],\"attached\":true,\"side\":\"below\",\"issues\":[]},\"closed\":{\"phase\":\"closed\",\"visible\":false,\"rect\":[760,40,0,0],\"frameVisible\":false,\"notchVisible\":false}}\ndbus-daemon[2406289]: [session uid=1000 pid=2406289 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.1' (uid=1000 pid=2406298 comm=\"/usr/bin/gsettings get org.gnome.desktop.interface\")\ndbus-daemon[2406289]: [session uid=1000 pid=2406289 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'\nA connection to the bus can't be made\n",
+      "popo_report_present": true
+    },
+    {
+      "id": "wallpaper-gallery",
+      "status": "inconclusive",
+      "environment": "offscreen/no-hardware",
+      "command": "no shell offscreen wallpaper-gallery harness (tests/render has harness.qml/dash-harness.qml only)",
+      "png": null,
+      "image": {
+        "exists": false
+      },
+      "warnings": [],
+      "warning_count": 0,
+      "log_tail": "LIMIT: WallpaperGalleryWindow is a PanelWindow scene with no offscreen harness in shell tests/render or tests/qml; not rendered offscreen on this host. Guest lane: uv run hornero-qa run perf/motion-wallpaper-reveal"
+    }
+  ],
+  "verdict": "pass"
+}

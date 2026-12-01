@@ -345,6 +345,14 @@ def _perf_motion(_: QAState, args: argparse.Namespace) -> int:
     return EXIT_USAGE
 
 
+def _visual_evidence(_: QAState, args: argparse.Namespace) -> int:
+    from hornero_qa.visual_evidence import run_visual_evidence
+
+    report = run_visual_evidence(Path(args.shell), Path(args.out))
+    print(json.dumps(report, indent=2))
+    return EXIT_OK if report["verdict"] == "pass" else EXIT_INCONCLUSIVE
+
+
 def _studio_gate(state: QAState, args: argparse.Namespace) -> int:
     return _gate(state, args, evaluate_studio_gate)
 
@@ -501,6 +509,12 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--seconds", type=float, default=8.0)
     pp.add_argument("--out", help="artifact dir (default ~/.cache/hornero-qa-perf)")
 
+    s = sub.add_parser("visual-evidence", help="offscreen visual evidence PNG captures (no hardware claims)")
+    vsub = s.add_subparsers(dest="visual_cmd", required=True)
+    v = vsub.add_parser("run", help="render shell scenes offscreen via the shell harness")
+    v.add_argument("--shell", required=True, help="path to HorneroOS/shell checkout (read-only)")
+    v.add_argument("--out", required=True, help="output dir for PNGs + visual-evidence.json")
+
     s = sub.add_parser(
         "studio-gate",
         help="check the Studio evidence matrix without changing edition maturity",
@@ -544,6 +558,7 @@ COMMANDS = {
     "studio-gate": _studio_gate,
     "gaming-gate": _gaming_gate,
     "perf-motion": _perf_motion,
+    "visual-evidence": _visual_evidence,
     "web": _web,
 }
 
