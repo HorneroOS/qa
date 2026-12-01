@@ -211,6 +211,31 @@ def run_offscreen(shell_qml: Path, out_dir: Path, seconds: float = 8.0) -> dict[
     Path(env["XDG_RUNTIME_DIR"]).mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "qs-offscreen.log"
     started = time.monotonic()
+    try:
+        proc_check = subprocess.run(["qs", "--version"], capture_output=True, timeout=5, check=False)
+        qs_version = proc_check.stdout.decode(errors="replace").strip()
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        qs_version = ""
+    if not qs_version:
+        report: dict[str, Any] = {
+            "schema": SCHEMA,
+            "lane": "host-offscreen",
+            "environment": "offscreen/no-hardware",
+            "limitations": LIMITATIONS,
+            "shell_qml": str(shell_qml),
+            "wall_ms": 0.0,
+            "qs_exit_code": None,
+            "qs_alive_after_sampling": False,
+            "process": {"pid": 0, "samples": 0, "rss_kb": 0, "cpu_percent": 0.0, "alive": False},
+            "transitions": {},
+            "frames_analysis": {"frames": 0, "flicker_count": 0, "note": "qs binary not available"},
+            "qs_log_tail": "qs binary not found on PATH; offscreen lane inconclusive on this host",
+            "verdict": "inconclusive",
+        }
+        (out_dir / "perf-motion-report.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
+        return report
     with log_path.open("wb") as log:
         proc = subprocess.Popen(
             ["qs", "-p", str(shell_qml), "--no-duplicate"],
@@ -231,7 +256,7 @@ def run_offscreen(shell_qml: Path, out_dir: Path, seconds: float = 8.0) -> dict[
                     proc.wait(timeout=5)
     wall_ms = round((time.monotonic() - started) * 1000, 1)
     log_tail = log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
-    report: dict[str, Any] = {
+    report = {
         "schema": SCHEMA,
         "lane": "host-offscreen",
         "environment": "offscreen/no-hardware",
