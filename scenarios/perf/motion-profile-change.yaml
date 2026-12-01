@@ -1,0 +1,68 @@
+id: perf/motion-profile-change
+purpose: >-
+  M3 perf/motion harness: motion-profile change (expressive to reduced)
+  latency, idle qs CPU after the change, and intermediate frames, proving
+  profile switches apply without flicker or idle cost.
+covers: [qa#102]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Switch the motion profile from expressive to reduced, open and close the
+  launcher under reduced motion, capture frames, and measure idle CPU.
+steps:
+  - wait: {stable: 1.5, timeout: 10}
+  - screenshot: motion-profile-expressive
+  - probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        d.setdefault("appearance", {})["motionProfile"] = "reduced"
+        d["appearance"]["reducedMotion"] = True
+        tmp = cfg.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - wait: {stable: 1.0, timeout: 8}
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - screenshot: motion-profile-reduced-launcher
+  - key: escape
+  - wait: {stable: 1.5, timeout: 8}
+  - screenshot: motion-profile-reduced-idle
+proof:
+  - note: Persisted profile is reduced after the change
+    probe:
+      run: "jq -er '.appearance.motionProfile' \"${XDG_CONFIG_HOME:-$HOME/.config}/hornero/shell.json\""
+      equals: "reduced"
+  - note: Idle qs CPU and RSS stay within budgets after profile change
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        pid = subprocess.check_output(["bash", "-lc", "pgrep -x quickshell || pgrep -x -o qs"], text=True).strip().splitlines()[0]
+        cpu = float(subprocess.check_output(["ps", "-o", "%cpu=", "-p", pid], text=True).strip())
+        rss = int(subprocess.check_output(["ps", "-o", "rss=", "-p", pid], text=True).strip())
+        print(json.dumps({"cpu_percent": cpu, "rss_kb": rss, "shell_pid": int(pid)}))
+        PY
+      max_cpu_percent: 10
+      max_rss_kb: 524288
+      save: perf-motion-profile-change.json
+  - note: Zero QML runtime errors after profile change
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+budget: {wall_s: 120}
+artifacts: {screenshots: always, logs: always}

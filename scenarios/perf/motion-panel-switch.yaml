@@ -1,0 +1,82 @@
+id: perf/motion-panel-switch
+purpose: >-
+  M3 perf/motion harness: panel switching (launcher to dashboard to session)
+  transition latency, qs CPU/RSS and intermediate frames for anti-flicker
+  review in the fixed QA machine.
+covers: [qa#102]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Switch between launcher, dashboard and session panels, capture each
+  intermediate surface, and measure switch latency plus qs RSS/CPU.
+steps:
+  - wait: {stable: 2.0, timeout: 15}
+  - screenshot: motion-panel-before
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - screenshot: motion-panel-launcher
+  - key: escape
+  - key: super+d
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - screenshot: motion-panel-dashboard
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - screenshot: motion-panel-closed
+proof:
+  - note: Panel switch round-trips stay within the 1500 ms IPC ceiling
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess, time
+        def ipc(*a):
+            return subprocess.check_output(["qs", "ipc", "call", *a], text=True, timeout=5).strip()
+        def timed(panel):
+            if ipc("drawers", "state", panel) == "true":
+                ipc("drawers", "toggle", panel)
+                time.sleep(0.2)
+            t0 = time.monotonic_ns(); ipc("drawers", "toggle", panel)
+            opened = False
+            while time.monotonic_ns() - t0 < 5_000_000_000:
+                if ipc("drawers", "state", panel) == "true":
+                    opened = True; break
+                time.sleep(0.02)
+            open_ms = round((time.monotonic_ns() - t0) / 1_000_000, 2)
+            ipc("drawers", "toggle", panel)
+            return open_ms if opened else 5000.0
+        vals = [timed(p) for p in ("launcher", "dashboard", "session")]
+        payload = {"ok": max(vals) < 5000, "switch_ms": vals, "ipc_ms": max(vals)}
+        print(json.dumps(payload))
+        raise SystemExit(0 if payload["ok"] else 1)
+        PY
+      contains: '"ok": true'
+      max_ipc_ms: 1500
+      save: perf-motion-panel-switch.json
+  - note: qs CPU stays below 10 percent after panel switching settles
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        pid = subprocess.check_output(["bash", "-lc", "pgrep -x quickshell || pgrep -x -o qs"], text=True).strip().splitlines()[0]
+        cpu = float(subprocess.check_output(["ps", "-o", "%cpu=", "-p", pid], text=True).strip())
+        rss = int(subprocess.check_output(["ps", "-o", "rss=", "-p", pid], text=True).strip())
+        print(json.dumps({"cpu_percent": cpu, "rss_kb": rss}))
+        PY
+      max_cpu_percent: 10
+      max_rss_kb: 524288
+      save: perf-motion-panel-switch-proc.json
+  - note: Zero QML runtime errors during panel switching
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+budget: {wall_s: 120}
+artifacts: {screenshots: always, logs: always}

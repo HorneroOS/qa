@@ -310,6 +310,41 @@ def _gate(
     return EXIT_OK if report["eligible_for_owner_review"] else EXIT_FAIL
 
 
+def _perf_motion(_: QAState, args: argparse.Namespace) -> int:
+    from hornero_qa.perf_motion import (
+        DEFAULT_CACHE,
+        PerfBudgets,
+        analyze_frames,
+        evaluate,
+        run_offscreen,
+        sample_process,
+    )
+
+    out = Path(args.out) if args.out else DEFAULT_CACHE
+    if args.perf_cmd == "sample-proc":
+        report = sample_process(args.pid, seconds=args.seconds, interval=args.interval)
+        print(json.dumps(report, indent=2))
+        return EXIT_OK if report["alive"] else EXIT_INCONCLUSIVE
+    if args.perf_cmd == "analyze-frames":
+        frames = sorted(Path(args.frames).glob("*.png"))
+        if len(frames) < 2:
+            print(f"hornero-qa: need >=2 PNG frames under {args.frames}", file=sys.stderr)
+            return EXIT_INCONCLUSIVE
+        result = analyze_frames(frames)
+        print(json.dumps(result, indent=2))
+        return EXIT_OK if result["flicker_count"] == 0 else EXIT_FAIL
+    if args.perf_cmd == "offscreen":
+        report = run_offscreen(Path(args.shell), out, seconds=args.seconds)
+        verdict = (
+            evaluate(report, PerfBudgets())
+            if report["verdict"] == "measured"
+            else {"verdict": "inconclusive", "failures": [], "budgets": {}}
+        )
+        print(json.dumps({**report, "evaluation": verdict}, indent=2))
+        return EXIT_OK if report["verdict"] == "measured" else EXIT_INCONCLUSIVE
+    return EXIT_USAGE
+
+
 def _studio_gate(state: QAState, args: argparse.Namespace) -> int:
     return _gate(state, args, evaluate_studio_gate)
 
@@ -451,6 +486,21 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("bundles", nargs="+")
     m.add_argument("--out", required=True)
 
+    s = sub.add_parser("perf-motion", help="M3 perf/motion harness (offscreen + frame analysis)")
+    psub = s.add_subparsers(dest="perf_cmd", required=True)
+    pp = psub.add_parser("sample-proc", help="sample one PID (CPU/RSS) from /proc")
+    pp.add_argument("--pid", type=int, required=True)
+    pp.add_argument("--seconds", type=float, default=3.0)
+    pp.add_argument("--interval", type=float, default=0.25)
+    pp.add_argument("--out")
+    pp = psub.add_parser("analyze-frames", help="anti-flicker analysis of a PNG frame series")
+    pp.add_argument("--frames", required=True, help="directory of ordered *.png frames")
+    pp.add_argument("--out")
+    pp = psub.add_parser("offscreen", help="run qs offscreen (isolated env) and sample it")
+    pp.add_argument("--shell", required=True, help="path to shell.qml of the shell checkout under test")
+    pp.add_argument("--seconds", type=float, default=8.0)
+    pp.add_argument("--out", help="artifact dir (default ~/.cache/hornero-qa-perf)")
+
     s = sub.add_parser(
         "studio-gate",
         help="check the Studio evidence matrix without changing edition maturity",
@@ -493,6 +543,7 @@ COMMANDS = {
     "media": _media,
     "studio-gate": _studio_gate,
     "gaming-gate": _gaming_gate,
+    "perf-motion": _perf_motion,
     "web": _web,
 }
 

@@ -1,0 +1,69 @@
+id: perf/motion-wallpaper-reveal
+purpose: >-
+  M3 perf/motion harness: wallpaper reveal transition latency and
+  intermediate frames (before, mid-switch, settled) plus qs RSS, so reveal
+  flicker is reviewable from a reproducible VM run.
+covers: [qa#102]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Switch wallpapers with the reveal transition, capture before/after frames,
+  and measure switch-to-settled latency plus qs RSS.
+steps:
+  - wait: {stable: 2.0, timeout: 15}
+  - screenshot: motion-wallpaper-before
+  - probe: {run: "qs ipc call wallpaper next", retry_s: 5}
+  - wait: {changed: true, stable: 0.3, timeout: 8}
+  - screenshot: motion-wallpaper-mid
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: motion-wallpaper-settled
+proof:
+  - note: Wallpaper switch completes and reports a non-empty active wallpaper
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess, time
+        def ipc(*a):
+            return subprocess.check_output(["qs", "ipc", "call", *a], text=True, timeout=5).strip()
+        before = ipc("wallpaper", "get")
+        t0 = time.monotonic_ns(); ipc("wallpaper", "next")
+        changed = False
+        while time.monotonic_ns() - t0 < 8_000_000_000:
+            if ipc("wallpaper", "get") not in ("", before):
+                changed = True; break
+            time.sleep(0.02)
+        ms = round((time.monotonic_ns() - t0) / 1_000_000, 2)
+        payload = {"ok": changed, "changed": changed, "ipc_ms": ms, "wallpaper": ipc("wallpaper", "get")}
+        print(json.dumps(payload))
+        raise SystemExit(0 if changed else 1)
+        PY
+      contains: '"ok": true'
+      max_ipc_ms: 1500
+      save: perf-motion-wallpaper-reveal.json
+  - note: qs RSS stays within budget after wallpaper reveal
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        pid = subprocess.check_output(["bash", "-lc", "pgrep -x quickshell || pgrep -x -o qs"], text=True).strip().splitlines()[0]
+        rss = int(subprocess.check_output(["ps", "-o", "rss=", "-p", pid], text=True).strip())
+        print(json.dumps({"rss_kb": rss, "shell_pid": int(pid)}))
+        PY
+      max_rss_kb: 524288
+      save: perf-motion-wallpaper-rss.json
+  - note: Zero QML runtime errors during wallpaper reveal
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+budget: {wall_s: 120}
+artifacts: {screenshots: always, logs: always}
