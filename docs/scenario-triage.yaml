@@ -824,6 +824,10 @@ scenarios:
     decision: keep
     rationale: "Visual-audit capture (qa#88, HorneroOS/.github#31): populated desktop, real resolution, popouts opened by geometry-derived hover."
     schedule: "PASS on image signal-s74619fa-c7605886-h420c73c (shell 74619fa, config 7605886, horneroctl 420c73c), bundle 20261117T105032Z-visual-theme-night-populated-1. PASS means windows were mapped inside the output and probes held; the captures under docs/evidence/signal-visual-20261117/ are reviewed by eye."
+  upgrades/shell-reload-after-upgrade:
+    decision: fix
+    rationale: "Upgrade-reload regression (NOT RUN in tracked KVM bundle yet): replacing the installed QML tree under a live Quickshell (pacman 1.3.9 to 1.13.0 on hornero, 2026-12-01) must not leave a silent zombie with zero layer surfaces. Offscreen cannot express layer surfaces; see docs/UPGRADE-RELOAD.md. No PASS claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: run uv run hornero-qa run upgrades/shell-reload-after-upgrade --engine native in the next approved KVM window."
   upgrades/config-migration:
     decision: fix
     rationale: "Upgrade and config-migration acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/qa#102, HorneroOS/config#184, and HorneroOS/hornero#178 (hyprland.lua factory lifecycle + horneroctl package status --json update-lane classification). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
