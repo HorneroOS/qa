@@ -1,0 +1,60 @@
+id: upgrades/shell-reload-after-upgrade
+purpose: >-
+  Regression for the 2026-12-01 hornero incident: a Quickshell process launched
+  against hornero-shell 1.3.9 kept running while pacman replaced the installed
+  QML tree with 1.13.0 under it; the hot reload left ZERO layer surfaces
+  (hyprctl layers empty) with the process still alive, and only a manual
+  quickshell relaunch revived the desktop. Contract: atomically replacing the
+  installed QML files under a live Quickshell must never leave it as a silent
+  zombie — either its surfaces survive/reload, or the process exits with a
+  clear error instead of staying alive with no surfaces. Guards the contract
+  in docs/UPGRADE-RELOAD.md; NOT RUN in a tracked KVM bundle yet.
+requires:
+  engine: native
+  compositor: hyprland
+setup:
+  commands:
+    - |
+      set -eu
+      root="$HOME/.local/state/hornero-qa-upgrade-reload"
+      rm -rf "$root"; mkdir -p "$root"
+      src=""
+      for cand in "$HOME/.config/quickshell" "/etc/xdg/quickshell/hornero"; do
+        if [ -f "$cand/shell.qml" ]; then src="$cand"; break; fi
+      done
+      test -n "$src"
+      cp -a "$src" "$root/tree"
+      printf '%s\n' "$src" > "$root/source-tree.txt"
+      pgrep -x qs > /dev/null || pgrep -x quickshell > /dev/null
+      qs ipc call debug bars > "$root/bars-before.txt" 2>&1 || true
+      test -s "$root/bars-before.txt"
+    - |
+      set -eu
+      root="$HOME/.local/state/hornero-qa-upgrade-reload"
+      src=$(cat "$root/source-tree.txt")
+      test -w "$src/shell.qml"
+      cp "$src/shell.qml" "$root/shell.qml.orig"
+      cp "$src/shell.qml" "$root/shell.qml.new"
+      printf '\n// qa-upgrade-reload: atomic-replace marker (semantically inert)\n' >> "$root/shell.qml.new"
+      mv "$root/shell.qml.new" "$src/shell.qml"
+      stat -c '%i' "$src/shell.qml" > "$root/inode-after.txt"
+      stat -c '%i' "$root/shell.qml.orig" > "$root/inode-before.txt"
+      test "$(cat "$root/inode-after.txt")" != "$(cat "$root/inode-before.txt")"
+instruction: >-
+  While the Hornero shell is running, atomically replace its installed root
+  QML file the way a package upgrade does (new inode via rename), then check
+  the shell did not silently lose every surface.
+steps:
+  - wait: {changed: true, stable: 1.0, timeout: 15}
+  - note: Give a hot reload that is going to fail one bounded chance to surface an error; never sleep-wait beyond this settle window
+    probe: {run: "sleep 2; pgrep -x qs > /dev/null || pgrep -x quickshell > /dev/null || test -s /tmp/qs.log", retry_s: 5}
+proof:
+  - note: The shell process must still be alive after the atomic QML replacement (a clean exit with a logged error is classified by the reviewer, never as PASS here)
+    probe: {run: "pgrep -x qs || pgrep -x quickshell"}
+  - note: The shell must still report bar geometry for a screen (zero surfaces is the 2026-12-01 zombie failure)
+    probe: {run: "qs ipc call debug bars", contains: "screen", retry_s: 10, save: bars-after.txt}
+  - note: Hyprland must still list at least one layer surface (the incident left hyprctl layers empty)
+    probe: {run: "hyprctl layers | grep -c .", matches: "^[1-9][0-9]*$", retry_s: 10, save: layers-after.txt}
+  - screenshot: after-atomic-qml-replace
+budget: {wall_s: 120}
+artifacts: {screenshots: always, logs: always}
