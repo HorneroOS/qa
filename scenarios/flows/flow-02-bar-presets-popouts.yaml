@@ -1,0 +1,83 @@
+id: flows/flow-02-bar-presets-popouts
+purpose: >-
+  Living Desktop Flow 2 (R3 / F#4): switch across representative horizontal,
+  vertical, floating, and clear bar presets (hornero-left, cockpit-clear,
+  dock-bottom, floating-island, productivity), exercise AnchoredSurface hover
+  popout travel, and verify cockpit-clear adaptive ink contrast.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Layout Picker with Super+Shift+B, switch across bar presets across
+  edges, hover bar triggers to open AnchoredSurface popouts without clipping,
+  and verify cockpit-clear adaptive ink readability.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-02-bar-presets-popouts.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - key: super+shift+b
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "true", retry_s: 6}
+  - screenshot: flow-02-layout-picker
+  - key: escape
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
+  - note: Apply floating-island preset and inspect bar geometry
+    probe:
+      run: "horneroctl shell preset apply floating-island --yes && qs ipc call debug bars | jq -e '[.[] | select(.visible)] | length >= 1'"
+      equals: "true"
+      retry_s: 10
+  - wait: {stable: 0.8, timeout: 8}
+  - screenshot: flow-02-floating-island
+  - note: Apply dock-bottom preset and test bottom popout hover
+    probe:
+      run: "horneroctl shell preset apply dock-bottom --yes && qs ipc call debug bars | jq -e '[.[] | select(.visible and .edge == \"bottom\")] | length >= 1'"
+      equals: "true"
+      retry_s: 10
+  - wait: {stable: 0.8, timeout: 8}
+  - hover: {popout: battery, edge: bottom}
+  - screenshot: flow-02-dock-bottom-popout
+  - hover: {away: true}
+  - note: Apply cockpit-clear preset and inspect dual-bar clear ink contrast
+    probe:
+      run: "horneroctl shell preset apply cockpit-clear --yes && qs ipc call debug bars | jq -e '[.[] | select(.visible)] | length >= 2'"
+      equals: "true"
+      retry_s: 10
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: flow-02-cockpit-clear
+proof:
+  - note: Cockpit Clear keeps top and bottom bars visible
+    probe:
+      run: "qs ipc call debug bars | jq -c '[.[] | select(.visible) | .edge] | sort'"
+      equals: '["bottom","top"]'
+      save: bars-cockpit-clear.json
+  - note: All visible bar slabs stay within logical screen bounds (>= 24px thickness)
+    probe:
+      run: "qs ipc call debug bars | jq -e '[.[] | select(.visible)] | all(.geom[2] >= 24 and .geom[3] >= 24)'"
+      equals: "true"
+  - note: Contrast probe samples top-bar ink (fg) vs top-bar surface (bg) on Cockpit Clear
+    contrast_probe:
+      name: flow-02-bar-legibility
+      normalized: true
+      fg: {x: 0.02, y: 0.018}
+      bg: {x: 0.35, y: 0.018}
+      min_ratio: 3.0
+  - note: No QML errors across preset switches
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-02-layout-picker, flow-02-floating-island, flow-02-dock-bottom-popout, flow-02-cockpit-clear]
+budget: {wall_s: 200, max_actions: 45}
+artifacts: {screenshots: always, logs: always}

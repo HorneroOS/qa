@@ -1,0 +1,51 @@
+id: flows/flow-13-workstation-insights-privacy
+purpose: >-
+  Living Desktop Flow 13 (R6 / F#10): verify Workstation Insights local-first
+  telemetry (CPU/RAM/network/storage/app activity charts, honest unavailable
+  states, retention/purge controls) and confirm zero credential, token, prompt,
+  or private repository leakage in stored insights state or logs.
+covers: [shell#763, shell#764]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Dashboard performance/insights surface, verify local telemetry
+  rendering and zero secret/token strings in WorkstationInsights state and
+  shell logs.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-13-workstation-insights-privacy.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - key: super+d
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-13-insights-dashboard
+  - key: escape
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
+proof:
+  - note: Dashboard drawer state is queryable live after the insights view cycle
+    probe: {run: "qs ipc call drawers state dashboard", equals: "false"}
+  - note: No tokens or secret env values appear in insights state or /tmp/qs.log
+    probe:
+      run: "! grep -Eiq '(ANTHROPIC_API_KEY|OPENAI_API_KEY|GITHUB_TOKEN|sk-ant-|ghp_[A-Za-z0-9]{10,})' /tmp/qs.log \"${XDG_STATE_HOME:-$HOME/.local/state}/hornero/\"* 2>/dev/null && echo clean"
+      equals: clean
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-13-insights-dashboard]
+budget: {wall_s: 160, max_actions: 25}
+artifacts: {screenshots: always, logs: always}

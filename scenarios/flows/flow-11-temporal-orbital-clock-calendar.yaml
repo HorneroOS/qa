@@ -1,0 +1,60 @@
+id: flows/flow-11-temporal-orbital-clock-calendar
+purpose: >-
+  Living Desktop Flow 11 (R5 / F#9): verify the unified Temporal Dashboard
+  (OrbitalClockWeather 24h ring, ClockCalendar popout, WeatherPopout, monthly
+  calendar navigation, and local .ics agenda integration via CalendarEvents).
+covers: [shell#763, shell#764]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+    - |
+      caldir="${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar"
+      mkdir -p "$caldir"
+      today="$(date -u +%Y%m%d)"
+      printf 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:qa-temporal-check@hornero\nSUMMARY:Hornero QA Temporal Check\nDTSTART:%sT100000Z\nDTEND:%sT110000Z\nEND:VEVENT\nEND:VCALENDAR\n' "$today" "$today" > "$caldir/local.ics"
+      test -s "$caldir/local.ics"
+instruction: >-
+  Hover the bar clock to open the Clock/Calendar popout, inspect the Orbital
+  Clock/Weather widget and Dashboard temporal tab, and verify local .ics
+  agenda parsing without making unsolicited external network calls.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-11-temporal-orbital-clock-calendar.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - hover: {popout: clock, edge: left}
+  - wait: {stable: 0.8, timeout: 6}
+  - screenshot: flow-11-clock-calendar-popout
+  - hover: {away: true}
+  - key: super+d
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-11-dashboard-orbital
+  - key: escape
+  - probe: {run: "qs ipc call drawers state dashboard", equals: "false", retry_s: 5}
+proof:
+  - note: Today's .ics event sits at the exact path CalendarEvents watches (localIcsPath = Paths.data/calendar/local.ics) before the shell parses it
+    probe:
+      run: "test -s \"${XDG_DATA_HOME:-$HOME/.local/share}/hornero/calendar/local.ics\" && echo ok"
+      equals: ok
+  - note: Dashboard still opens and closes cleanly via IPC with the local calendar loaded (parsed-event title is evidenced by the flow-11 screenshots; CalendarEvents exposes no IPC read-back)
+    probe: {run: "qs ipc call drawers state dashboard", equals: "false"}
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-11-clock-calendar-popout, flow-11-dashboard-orbital]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

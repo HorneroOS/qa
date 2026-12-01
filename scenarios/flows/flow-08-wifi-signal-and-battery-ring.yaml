@@ -1,0 +1,61 @@
+id: flows/flow-08-wifi-signal-and-battery-ring
+purpose: >-
+  Living Desktop Flow 8 (R5 / F#8): verify the radial signal-inspired Wi-Fi
+  popout and animated circular Battery/Power indicator without false intermediate
+  critical states, using em-dash honesty when hardware sensors are absent.
+covers: [shell#762]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Network/Wi-Fi and Battery popouts from the bar, then open the Power
+  pane in Control Center and verify radial signal/battery rendering and honest
+  telemetry states.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-08-wifi-signal-and-battery-ring.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - hover: {popout: network, edge: left}
+  - wait: {stable: 0.8, timeout: 6}
+  - screenshot: flow-08-wifi-popout
+  - hover: {popout: battery, edge: left}
+  - wait: {stable: 0.8, timeout: 6}
+  - screenshot: flow-08-battery-popout
+  - hover: {away: true}
+  - probe:
+      run: "qs ipc call controlCenter open power"
+      contains: "opened: power"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-08-power-pane
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+proof:
+  - note: The VM really has no battery, so the popout screenshot must show the honest no-battery fallback (shell tier tests assert its exact text)
+    probe:
+      run: "ls /sys/class/power_supply 2>/dev/null | grep -c '^BAT' || true"
+      equals: "0"
+  - note: NetworkManager reports a live connection matching the Network popout state
+    probe:
+      run: "nmcli -t -f STATE general status"
+      matches: "connected"
+  - note: Network popout renders cleanly without QML errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-08-wifi-popout, flow-08-battery-popout, flow-08-power-pane]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

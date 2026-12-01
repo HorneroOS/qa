@@ -1,0 +1,83 @@
+id: flows/flow-16-notifications-osd-and-lock
+purpose: >-
+  Living Desktop Flow 16 (R3, R6 / F#4): verify in-place notification updates
+  (same replaces-id without surface destroy/recreate flicker), urgent message
+  bypass under DND, rapid OSD updates on volume/brightness changes, and Lock
+  screen privacy redaction (Super+L hides notification content and survives a
+  PAM password unlock; there is intentionally no IPC unlock path, shell#257).
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Send an updating notification via notify-send, toggle DND and send an urgent
+  notification, raise and lower the volume and brightness to exercise the OSD,
+  lock the session with Super+L to verify privacy redaction, then unlock by
+  typing the QA guest password (PAM; the ready image provisions user hornero
+  with password hornero, installer build-vm-image.sh).
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-16-notifications-osd-and-lock.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe:
+      run: "nid=$(notify-send -p 'QA Sync' 'Progress 25%'); test \"$(notify-send -p -r \"$nid\" 'QA Sync' 'Progress 100%')\" = \"$nid\" && echo replaced-in-place"
+      equals: replaced-in-place
+      retry_s: 5
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-16-notif-updated
+  - probe: {run: "qs ipc call notifs enableDnd >/dev/null && qs ipc call notifs isDndEnabled", equals: "true", retry_s: 5}
+  - probe:
+      run: "notify-send -u critical 'Urgent QA' 'Bypass DND'"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-16-urgent-bypass
+  - probe: {run: "qs ipc call notifs disableDnd >/dev/null && qs ipc call notifs isDndEnabled", equals: "false", retry_s: 5}
+  - probe:
+      run: "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ && sleep 0.3 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && wpctl get-volume @DEFAULT_AUDIO_SINK@"
+      matches: "Volume: [0-9.]+"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+  - screenshot: flow-16-osd-volume
+  - probe: {run: "qs ipc call brightness set 80% && qs ipc call brightness get", retry_s: 5}
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+  - screenshot: flow-16-osd-brightness
+  - key: super+l
+  - probe: {run: "qs ipc call lock isLocked", equals: "true", retry_s: 8}
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: flow-16-lockscreen
+  - type: hornero
+  - key: enter
+  - probe: {run: "qs ipc call lock isLocked", equals: "false", retry_s: 10}
+proof:
+  - note: Shell owns org.freedesktop.Notifications D-Bus bus
+    probe:
+      run: "busctl --user status org.freedesktop.Notifications 2>/dev/null | grep -E 'quickshell|qs'"
+      matches: "(quickshell|qs)"
+  - note: DND was restored off after the urgent-bypass check (live IPC state)
+    probe: {run: "qs ipc call notifs isDndEnabled", equals: "false"}
+  - note: Session ends unlocked via PAM only (no IPC unlock exists, shell#257)
+    probe: {run: "qs ipc call lock isLocked", equals: "false"}
+  - note: Shell remains alive after lock/unlock cycle (no shell#24 crash)
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && echo ok"
+      equals: ok
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-16-notif-updated, flow-16-urgent-bypass, flow-16-osd-volume, flow-16-osd-brightness, flow-16-lockscreen]
+budget: {wall_s: 180, max_actions: 40}
+artifacts: {screenshots: always, logs: always}

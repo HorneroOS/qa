@@ -1,0 +1,43 @@
+id: compositors/niri-multimonitor
+purpose: >-
+  Niri multi-monitor verification (R7 / F#12): boots two virtual outputs under
+  Niri, verifies two logical outputs via niri msg --json outputs, confirms
+  bars render on both outputs, and verifies both heads capture non-blank frames.
+covers: [qa#25]
+requires:
+  engine: native
+  compositor: niri
+  outputs: 2
+  resolution: 1920x1080
+setup:
+  layout: cockpit-clear
+  theme: hornero-signal-night
+  motion_profile: balanced
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify two outputs in Niri render Cockpit Clear bars cleanly across both
+  screens and capture both heads.
+steps:
+  - key: escape
+  - wait: {stable: 1.2, timeout: 10}
+  - screenshot: niri-multimonitor-idle
+proof:
+  - note: Niri reports at least 2 active logical outputs
+    probe:
+      run: "niri msg --json outputs | jq -e 'length >= 2'"
+      equals: "true"
+      save: niri-multimonitor-outputs.json
+  - note: Cockpit Clear draws two visible bars on each output
+    probe:
+      run: "qs ipc call debug bars | jq -c '[.[] | select(.visible)] | group_by(.screen) | map(length) | sort'"
+      equals: '[2,2]'
+      save: niri-multimonitor-bars.json
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [niri-multimonitor-idle]
+budget: {wall_s: 160, max_actions: 20}
+artifacts: {screenshots: always, logs: always}

@@ -1,0 +1,109 @@
+id: flows/flow-01-motion-profiles
+purpose: >-
+  Living Desktop Flow 1 (R3, R7 / F#3, F#11): exercise all four global
+  appearance.motionProfile presets (expressive, balanced, performance, reduced)
+  plus visibility-aware idle suspension and verify Reduced Motion disables
+  spatial morphs while keeping opacity fades capped at <= 90 ms.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Cycle through Expressive, Balanced, Performance, and Reduced Motion profiles,
+  open and dismiss the Launcher and a bar popout under each profile, and confirm
+  motion profile persistence and Reduced Motion zero-morph behavior.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-01-motion-profiles.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - note: Expressive profile active; open launcher and capture
+    key: ctrl+space
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - screenshot: flow-01-expressive-launcher
+  - key: escape
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - note: Switch to Balanced profile via shell.json atomic write
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        d.setdefault("appearance", {})["motionProfile"] = "balanced"
+        d["appearance"]["reducedMotion"] = False
+        tmp = cfg.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - key: super+d
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - screenshot: flow-01-balanced-dashboard
+  - key: escape
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - note: Switch to Performance profile (ambientIntensity=0, fast transitions)
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        d.setdefault("appearance", {})["motionProfile"] = "performance"
+        d["appearance"]["reducedMotion"] = False
+        tmp = cfg.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+  - screenshot: flow-01-performance-launcher
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+  - note: Switch to Reduced Motion and verify popout opens without spatial morph
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        cfg = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))) / "hornero" / "shell.json"
+        d = json.loads(cfg.read_text(encoding="utf-8"))
+        d.setdefault("appearance", {})["motionProfile"] = "reduced"
+        d["appearance"]["reducedMotion"] = True
+        tmp = cfg.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        PY
+      retry_s: 5
+  - wait: {stable: 0.5, timeout: 6}
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+  - screenshot: flow-01-reduced-launcher
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 6}
+proof:
+  - note: Persisted shell.json carries reduced motionProfile and reducedMotion=true
+    probe:
+      run: "jq -er '.appearance.motionProfile == \"reduced\" and .appearance.reducedMotion == true' \"${XDG_CONFIG_HOME:-$HOME/.config}/hornero/shell.json\""
+      equals: "true"
+  - note: Reduced Motion is live in the shell (launcher still opens and closes instantly via IPC state; <=90ms/0ms timing values are asserted behaviorally by shell tests/e2e reduced-motion tests)
+    probe: {run: "qs ipc call drawers state launcher", equals: "false"}
+  - note: No QML errors during motion profile cycling
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-01-expressive-launcher, flow-01-balanced-dashboard, flow-01-performance-launcher, flow-01-reduced-launcher]
+budget: {wall_s: 180, max_actions: 40}
+artifacts: {screenshots: always, logs: always}

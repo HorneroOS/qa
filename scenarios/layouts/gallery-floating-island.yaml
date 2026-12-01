@@ -1,0 +1,39 @@
+id: layouts/gallery-floating-island
+purpose: >-
+  Preset gallery: the floating-island layout applied on Signal Night in
+  Everyday mode renders its top floating island bar and is captured for design
+  and geometry verification (completing 16/16 bar presets).
+covers: [shell#484, shell#490, shell#494]
+requires:
+  resolution: 1280x800
+  compositor: hyprland
+setup:
+  layout: floating-island
+  theme: hornero-signal-night
+  commands:
+    - qs ipc call experience set everyday
+instruction: Look at the floating-island preset and verify its geometry against the Signal Bezel visual language.
+steps:
+  - wait: {stable: 1.5, timeout: 10}
+  - pointer: {x: 0.5, y: 0.5}
+  - wait: {stable: 1.0, timeout: 6}
+  - screenshot: gallery-floating-island
+proof:
+  - note: At least one visible bar is reported with >= 24px thickness
+    probe:
+      run: "qs ipc call debug bars | jq -c '[.[] | select(.visible) | {edge,style,geom}]'"
+      matches: "edge"
+      save: bars.json
+      retry_s: 12
+  - note: Visible bar uses non-negative thickness >= 24px
+    probe:
+      run: "qs ipc call debug bars | jq -e '[.[] | select(.visible)] | length >= 1 and all(.geom[2] >= 24 and .geom[3] >= 24)'"
+      equals: "true"
+  - note: No QML errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [gallery-floating-island]
+budget: {wall_s: 100}
+artifacts: {screenshots: always, logs: always}

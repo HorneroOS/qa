@@ -1,0 +1,59 @@
+id: flows/flow-07-bluetooth-radar-and-list
+purpose: >-
+  Living Desktop Flow 7 (R5 / F#8): verify the radial Bluetooth RadarOrbit popout
+  and Control Center BtPane, honest adapter-absent state in QEMU, keyboard-usable
+  paired/available list alternative, and scan-stop idle suspension.
+covers: [shell#762]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Bluetooth popout from the bar and the Bluetooth Control Center pane,
+  verify keyboard navigation and honest unavailable-adapter status without
+  infinite spinning when scanning is stopped.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-07-bluetooth-radar-and-list.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - hover: {popout: bluetooth, edge: left}
+  - wait: {stable: 0.8, timeout: 6}
+  - screenshot: flow-07-bluetooth-popout
+  - hover: {away: true}
+  - probe:
+      run: "qs ipc call controlCenter open bluetooth"
+      contains: "opened: bluetooth"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-07-bluetooth-pane
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+proof:
+  - note: horneroctl bluetooth status returns a structured diagnosis (honest FAIL lines when QEMU has no adapter; never a crash or empty file)
+    probe:
+      run: "horneroctl --json bluetooth status | jq -er '.command == \"bluetooth status\" and (.message | test(\"bluetooth\"; \"i\"))'"
+      equals: "true"
+      save: bluetooth-status.json
+  - note: BlueZ user service state is queryable live (adapter-absent honesty is rendered in the popout/pane screenshots)
+    probe:
+      run: "bluetoothctl show 2>&1 | grep -Eic 'No default controller|Powered:' || true"
+      matches: "[1-9]"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-07-bluetooth-popout, flow-07-bluetooth-pane]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

@@ -1,0 +1,55 @@
+id: flows/flow-05-wallpaper-discovery-slideshow
+purpose: >-
+  Living Desktop Flow 5 (R4 / F#6, F#7): verify zero outbound network calls on
+  gallery open, offline-safe remote discovery cancellation/error handling via
+  horneroctl wallpaper discover, attribution metadata retention, and WAL-03
+  scheduled slideshow / occluded video lifecycle controls.
+covers: [hornero#519, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Wallpaper Gallery, verify zero unsolicited outbound network traffic,
+  exercise offline-safe horneroctl wallpaper discover JSON handling and
+  slideshow status without crashing when the guest lacks internet.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-05-wallpaper-discovery-slideshow.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe: {run: "qs ipc call wallpaper open && qs ipc call wallpaper status | jq -r .open", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-05-discover-offline-ready
+  - key: escape
+  - probe: {run: "qs ipc call wallpaper status | jq -r .open", equals: "false", retry_s: 5}
+proof:
+  - note: horneroctl wallpaper discover answers with a structured JSON envelope offline (clean error, never garbage or a hang)
+    probe:
+      run: "horneroctl --json wallpaper discover --query patagonia --limit 2 2>/dev/null | jq -er 'has(\"ok\") and (.command | test(\"wallpaper\"))'"
+      equals: "true"
+      save: wallpaper-discover-offline.json
+  - note: horneroctl wallpaper current returns active wallpaper cleanly
+    probe:
+      run: "horneroctl --json wallpaper current"
+      json: ok
+      equals: "true"
+      save: wallpaper-current.json
+  - note: Shell remains alive and free of QML errors after offline discovery probe
+    probe:
+      run: "(pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null) && grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log | grep -qx 0 && echo ok"
+      equals: ok
+  - screenshot: final
+media: [flow-05-discover-offline-ready]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

@@ -1,0 +1,49 @@
+id: visual/portrait-1080x1920
+purpose: >-
+  Portrait display verification (R7, R8 / F#12): boot and sync Virtual-1 at
+  1080x1920, render Signal bars and launcher on narrow portrait geometry without
+  clipping or overlapping bar segments.
+covers: [qa#88]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1080x1920
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  resolution: 1080x1920
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify desktop bars, launcher, and window layout cleanly adapt to a
+  1080x1920 portrait output without clipping.
+steps:
+  - wait: {stable: 1.2, timeout: 10}
+  - hover: {away: true}
+  - wait: {stable: 0.6, timeout: 6}
+  - screenshot: portrait-1080x1920-idle
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: portrait-1080x1920-launcher
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+proof:
+  - note: Hyprland Virtual-1 matches 1080x1920 portrait dimensions
+    probe:
+      run: "hyprctl monitors -j | jq -e '[.[] | select(.name == \"Virtual-1\" and .width == 1080 and .height == 1920)] | length == 1'"
+      equals: "true"
+      save: portrait-monitors.json
+  - note: Visible bar fits within 1080x1920 logical bounds
+    probe:
+      run: "qs ipc call debug bars | jq -e '[.[] | select(.visible)] | length >= 1 and all(.geom[0] >= 0 and .geom[1] >= 0 and (.geom[0] + .geom[2]) <= 1080 and (.geom[1] + .geom[3]) <= 1920)'"
+      equals: "true"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [portrait-1080x1920-idle, portrait-1080x1920-launcher]
+budget: {wall_s: 150, max_actions: 25}
+artifacts: {screenshots: always, logs: always}

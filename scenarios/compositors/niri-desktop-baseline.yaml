@@ -98,10 +98,12 @@ steps:
       run: "qs ipc call lock lock; qs ipc call lock isLocked"
       equals: "true"
       retry_s: 5
+  - type: hornero
+  - key: enter
   - probe:
-      run: "qs ipc call lock unlock; qs ipc call lock isLocked"
+      run: "qs ipc call lock isLocked"
       equals: "false"
-      retry_s: 5
+      retry_s: 10
   - key: ctrl+print
   - probe:
       run: "find ~/Pictures/Screenshots -maxdepth 1 -type f -name 'Screenshot from *' -print -quit | grep -q . && echo true"

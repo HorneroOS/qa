@@ -1,0 +1,56 @@
+id: compositors/niri-living-desktop-parity
+purpose: >-
+  Living Desktop Niri parity (R7 / F#12): verifies WallpaperGallery center
+  origin fallback, Exclusive layer-shell focus and click-outside dismissal,
+  Control Center pane switching, and Signal theme switching under Niri.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: niri
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Dismiss Niri's startup hotkey guide, open and dismiss the Launcher by
+  clicking outside, open Wallpaper Gallery and trigger a transition, switch to
+  Signal Day, and verify zero QML errors.
+steps:
+  - key: escape
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: niri-parity-idle
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - pointer: {x: 0.92, y: 0.45, click: left}
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 6}
+  - probe: {run: "qs ipc call wallpaper open && qs ipc call wallpaper status | jq -r .open", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: niri-parity-wallpaper-gallery
+  - key: escape
+  - probe: {run: "qs ipc call wallpaper status | jq -r .open", equals: "false", retry_s: 5}
+  - probe: {run: "horneroctl appearance theme set hornero-signal-day --yes && horneroctl appearance theme get", contains: "hornero-signal-day", retry_s: 10}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: niri-parity-signal-day
+proof:
+  - note: Niri reports active 1920x1080 output
+    probe:
+      run: "niri msg --json outputs | jq -e 'to_entries | any(.value.logical.width == 1920 and .value.logical.height == 1080)'"
+      equals: "true"
+      save: niri-parity-outputs.json
+  - note: Signal Day theme active in Niri session
+    probe:
+      run: "horneroctl appearance theme get"
+      contains: "hornero-signal-day"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [niri-parity-idle, niri-parity-wallpaper-gallery, niri-parity-signal-day]
+budget: {wall_s: 200, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

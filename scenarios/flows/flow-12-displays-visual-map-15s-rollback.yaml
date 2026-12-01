@@ -1,0 +1,61 @@
+id: flows/flow-12-displays-visual-map-15s-rollback
+purpose: >-
+  Living Desktop Flow 12 (R5 / F#9, F#14): verify Visual Display configuration
+  in Control Center DisplaysPane (real compositor modes, scale/orientation,
+  Night Light / VRR controls, and the 15-second safe-apply rollback contract).
+covers: [shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open Control Center Displays and Night Light panes, inspect live monitor mode
+  reporting, verify the 15s rollback countdown implementation, and verify that
+  the active Virtual-1 mode remains valid after closing Settings.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-12-displays-visual-map-15s-rollback.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe:
+      run: "qs ipc call controlCenter open displays"
+      contains: "opened: displays"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-12-displays-pane
+  - probe:
+      run: "qs ipc call controlCenter open nightlight"
+      contains: "opened: nightlight"
+      retry_s: 5
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-12-nightlight-pane
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+proof:
+  - note: Hyprland Virtual-1 output stays at 1920x1080
+    probe:
+      run: "hyprctl monitors -j | jq -e '[.[] | select(.name == \"Virtual-1\" and .width == 1920 and .height == 1080)] | length == 1'"
+      equals: "true"
+      save: monitors-displays.json
+  - note: Virtual-1 scale stays at 1 (no unconfirmed mode was left applied; the 15s rollback countdown itself is behaviorally covered by shell tests/e2e test_t2_f09_displays_unconfirmed_15s_auto_rollback_reverts)
+    probe:
+      run: "hyprctl monitors -j | jq -e '[.[] | select(.name == \"Virtual-1\" and .scale == 1)] | length == 1'"
+      equals: "true"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-12-displays-pane, flow-12-nightlight-pane]
+budget: {wall_s: 160, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

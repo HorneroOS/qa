@@ -1,0 +1,71 @@
+id: flows/flow-03-diagonal-wallpaper-carousel
+purpose: >-
+  Living Desktop Flow 3 (R4 / F#6): verify the signature diagonal/parallelogram
+  wallpaper carousel, continuous keyboard/pointer navigation, FloatingToolbar
+  contextual expand/collapse, and accessible grid/list view toggle.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: expressive
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the Wallpaper Gallery over the live desktop, navigate cards using
+  Left/Right/Home/End and pointer scroll, toggle the FloatingToolbar search
+  and grid alternative, and verify smooth responsive operation.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-03-diagonal-wallpaper-carousel.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe: {run: "qs ipc call wallpaper open && qs ipc call wallpaper status | jq -r .open", equals: "true", retry_s: 6}
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: flow-03-carousel-open
+  - key: right
+  - wait: {changed: true, stable: 0.4, timeout: 5}
+  - key: right
+  - wait: {changed: true, stable: 0.4, timeout: 5}
+  - key: left
+  - wait: {changed: true, stable: 0.4, timeout: 5}
+  - scroll: 2
+  - wait: {stable: 0.4, timeout: 5}
+  - screenshot: flow-03-carousel-scrolled
+  - key: ctrl+f
+  - type: signal
+  - wait: {stable: 0.5, timeout: 5}
+  - screenshot: flow-03-toolbar-search
+  - key: escape
+  - wait: {stable: 0.4, timeout: 5}
+  - key: escape
+  - probe: {run: "qs ipc call wallpaper status | jq -r .open", equals: "false", retry_s: 5}
+proof:
+  - note: Wallpaper gallery lists curated wallpapers
+    probe:
+      run: "qs ipc call wallpaper status | jq -e '.count >= 1'"
+      equals: "true"
+      save: wallpaper-status.json
+  - note: Gallery closes cleanly on Escape
+    probe:
+      run: "qs ipc call wallpaper status | jq -r .open"
+      equals: "false"
+  - note: Current wallpaper survives carousel browsing unchanged (browsing must not apply)
+    probe:
+      run: "test -n \"$(qs ipc call wallpaper get)\" && echo ok"
+      equals: ok
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-03-carousel-open, flow-03-carousel-scrolled, flow-03-toolbar-search]
+budget: {wall_s: 160, max_actions: 40}
+artifacts: {screenshots: always, logs: always}

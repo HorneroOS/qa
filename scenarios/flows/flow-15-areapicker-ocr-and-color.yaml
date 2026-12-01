@@ -1,0 +1,61 @@
+id: flows/flow-15-areapicker-ocr-and-color
+purpose: >-
+  Living Desktop Flow 15 (R6 / F#10): verify AreaPicker overlay open/close,
+  local Tesseract OCR CLI contract (horneroctl capture ocr), and Color Picker
+  HEX/RGB CLI contract (horneroctl capture color) plus temp crop cleanup.
+covers: [shell#764, hornero#519]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Open the AreaPicker overlay via picker IPC, capture its crosshair/mode UI,
+  dismiss it cleanly with Escape, and verify horneroctl capture ocr-langs and
+  capture color/ocr dry-run contracts.
+record:
+  enabled: true
+  profile: youtube-fhd
+  fps: 60
+  output_name: flow-15-areapicker-ocr-and-color.mkv
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - probe: {run: "qs ipc call picker open", retry_s: 5}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - screenshot: flow-15-areapicker-open
+  - key: escape
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - screenshot: flow-15-areapicker-closed
+proof:
+  - note: horneroctl capture ocr --dry-run succeeds with valid JSON
+    probe:
+      run: "horneroctl --json capture ocr --dry-run"
+      json: ok
+      equals: "true"
+      save: capture-ocr-dryrun.json
+  - note: horneroctl capture color --format hex --dry-run succeeds with valid JSON
+    probe:
+      run: "horneroctl --json capture color --format hex --dry-run"
+      json: ok
+      equals: "true"
+      save: capture-color-dryrun.json
+  - note: horneroctl capture ocr-langs list runs cleanly
+    probe:
+      run: "horneroctl --json capture ocr-langs list"
+      json: ok
+      equals: "true"
+  - note: Zero QML runtime errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [flow-15-areapicker-open, flow-15-areapicker-closed]
+budget: {wall_s: 160, max_actions: 25}
+artifacts: {screenshots: always, logs: always}

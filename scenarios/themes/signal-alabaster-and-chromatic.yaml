@@ -1,0 +1,97 @@
+id: themes/signal-alabaster-and-chromatic
+purpose: >-
+  Coordinated Light/Dark & Chromatic v3 theme matrix (R4, R7 / F#7): verifies
+  Signal Day, Signal Alabaster, Signal High Contrast, and Chromatic v3 dynamic
+  OKLab palette generation with active WCAG 2.2 AA contrast_probe checks.
+covers: [shell#762, shell#763]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1920x1080
+setup:
+  layout: hornero-left
+  theme: hornero-signal-day
+  motion_profile: balanced
+  resolution: 1920x1080
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify Signal Day, Signal Alabaster, Signal High Contrast, and Chromatic v3
+  across shell and GTK settings with automated contrast_probe legibility gates.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: signal-day
+  - contrast_probe:
+      name: signal-day-panel-contrast
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 3.0
+  - probe:
+      run: "horneroctl appearance theme set hornero-signal-alabaster --yes && horneroctl --json appearance theme get | jq -er '.data.id'"
+      equals: hornero-signal-alabaster
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-alabaster
+  - contrast_probe:
+      name: signal-alabaster-panel-contrast
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 3.0
+  - probe:
+      run: "horneroctl appearance theme set hornero-signal-contrast --yes && horneroctl --json appearance theme get | jq -er '.data.id'"
+      equals: hornero-signal-contrast
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-high-contrast
+  - contrast_probe:
+      name: signal-high-contrast-aa
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 4.5
+  - probe:
+      run: "horneroctl appearance chromatic apply --seed '#3A7FD9' --variant balanced --yes && horneroctl appearance chromatic status --json | jq -er '.active'"
+      equals: "true"
+      retry_s: 10
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: signal-chromatic-v3
+proof:
+  - note: Chromatic live scheme exposes valid schemaVersion 2 palette roles
+    probe:
+      run: "jq -er '.schemaVersion == 2 and (.palette.ink | length == 7) and (.palette.panel | length == 7)' \"${XDG_STATE_HOME:-$HOME/.local/state}/hornero/signal/scheme.json\""
+      equals: "true"
+      save: chromatic-scheme.json
+  - note: Chromatic surface contrast probe stays legible
+    contrast_probe:
+      name: chromatic-v3-panel-legibility
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 3.0
+  - note: Applied scheme palette ink vs panel meets WCAG ratio (deterministic token check)
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, pathlib
+        p = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hornero" / "signal" / "scheme.json"
+        pal = json.loads(p.read_text(encoding="utf-8"))["palette"]
+        def lum(hexstr):
+            rgb = [int(hexstr[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+        l1, l2 = lum(pal["ink"]), lum(pal["panel"])
+        ratio = (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        print("true" if ratio >= 3.0 else f"false:{ratio:.2f}")
+        PY
+      equals: "true"
+  - note: Zero QML errors across all four theme classes
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [signal-day, signal-alabaster, signal-high-contrast, signal-chromatic-v3]
+budget: {wall_s: 200, max_actions: 30}
+artifacts: {screenshots: always, logs: always}

@@ -113,4 +113,14 @@ def load_bundle(root: Path) -> dict[str, Any]:
     )
     shots = sorted((root / "screenshots").glob("*.png")) if (root / "screenshots").exists() else []
     out["screenshots"] = [s.name for s in shots]
+    recs = (
+        sorted(
+            r.name
+            for r in (root / "recordings").iterdir()
+            if r.is_file() and r.suffix in {".mkv", ".mp4", ".webm"}
+        )
+        if (root / "recordings").exists()
+        else []
+    )
+    out["recordings"] = recs
     return out
