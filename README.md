@@ -50,6 +50,14 @@ host, VM or CI), virtual outputs are labelled as such, and concept renders
 are never presented as captures. See [docs/MEDIA.md](docs/MEDIA.md) for the
 capture provenance rules.
 
+## Perf/motion harness (M3)
+
+Reproducible Living Desktop performance and anti-flicker evidence without a
+human host: guest scenarios `perf/motion-*` plus a host-offscreen lane.
+Artifacts land under `~/.cache/hornero-qa-perf/` (never `/tmp`). See
+[docs/PERF-MOTION.md](docs/PERF-MOTION.md) for exact commands, budgets and
+the honest offscreen limits (no GPU/120 Hz claims).
+
 ## Quick start
 
 Requirements: Linux host with `/dev/kvm`, QEMU, `uv`, and a Hornero QA ready

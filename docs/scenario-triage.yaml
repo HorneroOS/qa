@@ -266,6 +266,22 @@ scenarios:
     decision: fix
     rationale: "Interaction latency and idle memory acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/qa#102 (guest MemAvailable, total idle RAM, qs RSS, and launcher open-to-IPC latency). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
+  perf/motion-dashboard:
+    decision: fix
+    rationale: "M3 perf/motion harness (NOT RUN in tracked KVM bundle yet): dashboard open/close frame-time, qs CPU/RSS and intermediate-frame anti-flicker evidence. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
+  perf/motion-panel-switch:
+    decision: fix
+    rationale: "M3 perf/motion harness (NOT RUN in tracked KVM bundle yet): panel switching latency, qs CPU/RSS and intermediate-frame anti-flicker evidence. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
+  perf/motion-profile-change:
+    decision: fix
+    rationale: "M3 perf/motion harness (NOT RUN in tracked KVM bundle yet): motion-profile change latency, idle qs CPU and intermediate-frame anti-flicker evidence. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
+  perf/motion-wallpaper-reveal:
+    decision: fix
+    rationale: "M3 perf/motion harness (NOT RUN in tracked KVM bundle yet): wallpaper reveal latency, qs RSS and intermediate-frame anti-flicker evidence. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image."
   personalization/baseline-settings:
     decision: keep
     rationale: "Retain coverage for this product behavior: Capture the current Settings navigation and Appearance presentation."
