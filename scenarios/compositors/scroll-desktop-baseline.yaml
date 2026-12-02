@@ -1,0 +1,107 @@
+id: compositors/scroll-desktop-baseline
+purpose: >-
+  Hornero Desktop starts with real Scroll output/workspace state via
+  Quickshell.I3 (window summaries honestly empty per shell#780) while shared
+  Shell, theme, launcher, layout picker, lock, and wlr portal remain usable.
+  Guards HorneroOS/config#207 and HorneroOS/shell#778/#780; NOT RUN in a
+  tracked KVM bundle yet.
+covers: [config#207, shell#778, shell#780]
+requires:
+  engine: native
+  compositor: scroll
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-day
+  commands:
+    - mkdir -p ~/Pictures/Screenshots
+instruction: >-
+  Use Hornero Desktop in an experimental Scroll session: inspect the rail, open
+  and dismiss the launcher, switch workspaces, inspect the Layout Picker and
+  Control Center, lock and unlock, and verify wlr portal and zero QML errors.
+steps:
+  - probe:
+      run: "scrollmsg -t get_outputs | jq -er '[.[] | select(.active)] | length >= 1'"
+      equals: "true"
+      retry_s: 10
+  - probe:
+      run: "scrollmsg -t get_workspaces | jq -er '[.[] | select(.focused)] | length'"
+      equals: "1"
+      retry_s: 10
+  - probe:
+      run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
+      contains: "org.freedesktop.portal.ScreenCast"
+      retry_s: 15
+  - probe:
+      run: "qs ipc call wallpaper list | grep -F '/usr/share/hornero/wallpapers/hornero-signal-day/hornero-signal-day-01.png'"
+      contains: "hornero-signal-day-01.png"
+      retry_s: 15
+  - probe:
+      run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'"
+      equals: "true"
+      retry_s: 10
+  - probe:
+      run: "qs ipc call drawers state launcher"
+      equals: "false"
+      retry_s: 5
+  - screenshot: scroll-hornero-left
+  - key: super+d
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 8}
+  - screenshot: scroll-launcher
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - key: super+2
+  - probe:
+      run: "scrollmsg -t get_workspaces | jq -er '[.[] | select(.focused)][0].num'"
+      equals: "2"
+      retry_s: 5
+  - screenshot: scroll-workspace-two
+  - key: super+1
+  - probe:
+      run: "scrollmsg -t get_workspaces | jq -er '[.[] | select(.focused)][0].num'"
+      equals: "1"
+      retry_s: 5
+  - screenshot: scroll-workspace-one
+  - key: super+shift+b
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "true", retry_s: 8}
+  - screenshot: scroll-layout-picker
+  - key: escape
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
+  - key: super+comma
+  - wait: {changed: true, stable: 0.5, timeout: 8}
+  - screenshot: scroll-control-center
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - key: super+l
+  - probe:
+      run: "qs ipc call lock isLocked"
+      equals: "true"
+      retry_s: 5
+  - type: hornero
+  - key: enter
+  - probe:
+      run: "qs ipc call lock isLocked"
+      equals: "false"
+      retry_s: 10
+proof:
+  - note: Scroll reports at least one active output.
+    probe: {run: "scrollmsg -t get_outputs | jq -er '[.[] | select(.active)] | length >= 1'", equals: "true"}
+  - note: Scroll publishes one focused workspace via i3-IPC.
+    probe: {run: "scrollmsg -t get_workspaces | jq -er '[.[] | select(.focused)] | length'", equals: "1"}
+  - note: Shared Hornero Shell bar renders visibly on Scroll.
+    probe: {run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'", equals: "true"}
+  - note: Hornero Shell stays responsive with launcher closed after Scroll interactions.
+    probe: {run: "qs ipc call drawers state launcher", equals: "false"}
+  - note: Hornero Signal Day remains active in the shared Shell appearance system.
+    probe: {run: "horneroctl appearance theme get", contains: "hornero-signal-day"}
+  - note: Scroll portal backend exposes ScreenCast via xdg-desktop-portal-wlr.
+    probe:
+      run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
+      contains: "org.freedesktop.portal.ScreenCast"
+  - note: Zero QML runtime errors during Scroll session.
+    probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
+  - screenshot: final
+media: [scroll-hornero-left, scroll-launcher, scroll-workspace-two, scroll-layout-picker, scroll-control-center]
+budget: {wall_s: 240, max_actions: 30}
+artifacts: {screenshots: always, logs: on-failure}

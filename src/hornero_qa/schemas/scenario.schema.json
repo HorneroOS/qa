@@ -40,7 +40,12 @@
         "compositor": {
           "enum": [
             "hyprland",
-            "niri"
+            "niri",
+            "sway",
+            "scroll",
+            "miraclewm",
+            "mangowc",
+            "labwc"
           ]
         },
         "outputs": {

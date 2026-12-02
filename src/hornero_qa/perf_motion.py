@@ -21,9 +21,11 @@ child; the guest lane runs inside the QA VM.
 from __future__ import annotations
 
 import json
+import math
 import os
 import signal
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,6 +35,18 @@ import numpy as np
 from PIL import Image
 
 SCHEMA = "hornero.qa.perf-motion/1"
+
+STALL_FRAME_DIFF_THRESHOLD = 0.05
+STALL_MIN_RUN = 3
+TRANSITION_TOTAL_DELTA_MIN = 1.0
+SETTLE_ENDPOINT_DISTANCE_MIN = 0.25
+NON_MONOTONIC_MOTION_MARGIN = 0.05
+NON_MONOTONIC_SETTLED_MARGIN = 0.25
+
+
+class PerfMotionError(RuntimeError):
+    """Explicit failure raised when perf-motion analysis cannot execute."""
+
 
 LIMITATIONS = [
     "offscreen lane: no real GPU/compositor frame clock; GPU frame-time and 120 Hz claims are manual-only",
@@ -132,43 +146,158 @@ def _frame_array(path: Path) -> np.ndarray:
         return np.asarray(img.convert("L"), dtype=np.float64)
 
 
+def _frame_index(path: Path) -> tuple[int, int, str]:
+    """Sort ``frame-NNNN.png`` numerically across the 9999 -> 10000 boundary."""
+    suffix = path.stem.rsplit("-", 1)[-1]
+    if suffix.isdigit():
+        return (0, int(suffix), path.name)
+    return (1, 0, path.name)
+
+
 def analyze_frames(frame_paths: list[Path]) -> dict[str, Any]:
     """Anti-flicker analysis over an ordered intermediate-frame series.
 
-    Flicker events (all deterministic, no thresholds invented at runtime):
-    a blank frame (mean luminance <2 or >253) strictly inside the series,
-    a stalled run of >=3 near-identical frames while first/last differ,
-    or a non-monotonic step (distance-to-final grows after having shrunk).
+    Processes frames in a bounded-memory streaming pass (keeping at most the
+    first, last, previous, and current frame arrays in memory) so long video
+    recordings do not exhaust host RAM.
+
+    Flicker events (all deterministic, documented thresholds):
+    - ``blank-mid-transition``: mean luminance < 2.0 or > 253.0 strictly inside the series.
+    - ``stalled``: a run of >= 3 near-identical frames (diff < 0.05) strictly
+      mid-transition (endpoint delta > 1.0 and frozen frame distance to both
+      ``frames[0]`` and ``frames[-1]`` is > 0.25), ignoring lead-in and settled tails.
+    - ``non-monotonic``: distance-to-final grows after having shrunk, using a
+      0.05 margin during motion and a 0.25 margin once settled (<= 0.25 from final)
+      so <= 0.15 luminance encoding/sensor noise on settled frames does not false-trigger.
     """
-    frames = [_frame_array(p) for p in frame_paths]
+    n_frames = len(frame_paths)
+    if n_frames == 0:
+        return {
+            "frames": 0,
+            "mean_luminance": [],
+            "mean_abs_diff": [],
+            "settled_frame_index": None,
+            "flicker_events": [],
+            "flicker_count": 0,
+        }
+
+    first_frame = _frame_array(frame_paths[0])
+    last_frame = first_frame if n_frames == 1 else _frame_array(frame_paths[-1])
+    total_delta = float(np.abs(last_frame - first_frame).mean())
+
     diffs: list[float] = []
     means: list[float] = []
-    events: list[dict[str, Any]] = []
-    for i, frame in enumerate(frames):
-        means.append(round(float(frame.mean()), 3))
-        if i:
-            diffs.append(round(float(np.abs(frame - frames[i - 1]).mean()), 4))
-    if len(frames) >= 3:
-        for i in range(1, len(frames) - 1):
-            if means[i] < 2.0 or means[i] > 253.0:
-                events.append({"kind": "blank-mid-transition", "frame": i, "mean": means[i]})
-        stall = 1
-        for i in range(1, len(diffs)):
-            stall = stall + 1 if diffs[i - 1] < 0.05 else 1
-            if stall >= 3 and diffs and float(np.abs(frames[-1] - frames[0]).mean()) > 1.0:
-                events.append({"kind": "stalled", "frame": i, "run": stall})
-                stall = 1
-        dist_end = [float(np.abs(f - frames[-1]).mean()) for f in frames]
-        for i in range(2, len(frames)):
-            if dist_end[i] > dist_end[i - 1] + 0.05 and dist_end[i - 1] < dist_end[i - 2]:
-                events.append({"kind": "non-monotonic", "frame": i, "dist_to_final": round(dist_end[i], 4)})
+    dist_end: list[float] = []
+    blank_events: list[dict[str, Any]] = []
+    stall_events: list[dict[str, Any]] = []
+    non_monotonic_events: list[dict[str, Any]] = []
+
+    prev_frame: np.ndarray | None = None
+    stall = 1
+    for i, path in enumerate(frame_paths):
+        if i == 0:
+            frame = first_frame
+        elif i == n_frames - 1:
+            frame = last_frame
+        else:
+            frame = _frame_array(path)
+
+        mean_lum = round(float(frame.mean()), 3)
+        means.append(mean_lum)
+        dist_end_i = (
+            0.0
+            if i == n_frames - 1
+            else (total_delta if i == 0 else float(np.abs(frame - last_frame).mean()))
+        )
+        dist_end.append(dist_end_i)
+
+        if prev_frame is not None:
+            diff = round(float(np.abs(frame - prev_frame).mean()), 4)
+            diffs.append(diff)
+            if n_frames >= 3:
+                stall = stall + 1 if diff < STALL_FRAME_DIFF_THRESHOLD else 1
+                dist_start_i = float(np.abs(frame - first_frame).mean())
+                if (
+                    stall >= STALL_MIN_RUN
+                    and total_delta > TRANSITION_TOTAL_DELTA_MIN
+                    and dist_start_i > SETTLE_ENDPOINT_DISTANCE_MIN
+                    and dist_end_i > SETTLE_ENDPOINT_DISTANCE_MIN
+                ):
+                    stall_events.append({"kind": "stalled", "frame": i, "run": stall})
+                    stall = 1
+
+        if n_frames >= 3 and 0 < i < n_frames - 1 and (mean_lum < 2.0 or mean_lum > 253.0):
+            blank_events.append({"kind": "blank-mid-transition", "frame": i, "mean": mean_lum})
+
+        prev_frame = frame
+
+    settled_idx = n_frames - 1
+    while settled_idx > 0 and dist_end[settled_idx - 1] <= SETTLE_ENDPOINT_DISTANCE_MIN:
+        settled_idx -= 1
+
+    if n_frames >= 3:
+        for i in range(2, n_frames):
+            margin = (
+                NON_MONOTONIC_SETTLED_MARGIN
+                if dist_end[i - 1] <= SETTLE_ENDPOINT_DISTANCE_MIN
+                else NON_MONOTONIC_MOTION_MARGIN
+            )
+            if dist_end[i] > dist_end[i - 1] + margin and dist_end[i - 1] < dist_end[i - 2]:
+                non_monotonic_events.append(
+                    {"kind": "non-monotonic", "frame": i, "dist_to_final": round(dist_end[i], 4)}
+                )
+
+    events = blank_events + stall_events + non_monotonic_events
     return {
-        "frames": len(frames),
+        "frames": n_frames,
         "mean_luminance": means,
         "mean_abs_diff": diffs,
+        "settled_frame_index": settled_idx,
         "flicker_events": events,
         "flicker_count": len(events),
     }
+
+
+def analyze_video(video_path: Path, fps: float = 15.0, work_dir: Path | None = None) -> dict[str, Any]:
+    """Extract PNG frames from ``video_path`` with ffmpeg and run :func:`analyze_frames`."""
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError(f"fps must be a positive finite number, got {fps!r}")
+    if not video_path.is_file():
+        raise PerfMotionError(f"video file not found: {video_path}")
+
+    def _extract_and_analyze(frames_dir: Path) -> dict[str, Any]:
+        frames_dir.mkdir(parents=True, exist_ok=True)
+        for stale in frames_dir.glob("frame-*.png"):
+            stale.unlink()
+        pattern = frames_dir / "frame-%04d.png"
+        cmd = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(video_path),
+            "-vf",
+            f"fps={fps}",
+            str(pattern),
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        except FileNotFoundError as exc:
+            raise PerfMotionError(
+                "ffmpeg is not installed or not on PATH; cannot extract video frames"
+            ) from exc
+        if proc.returncode != 0:
+            detail = proc.stderr.strip() or f"exit code {proc.returncode}"
+            raise PerfMotionError(f"ffmpeg failed extracting frames from {video_path}: {detail}")
+        frames = sorted(frames_dir.glob("frame-*.png"), key=_frame_index)
+        if len(frames) < 2:
+            raise PerfMotionError(f"need >=2 extracted PNG frames from {video_path}, got {len(frames)}")
+        return {**analyze_frames(frames), "video_path": str(video_path), "fps": fps}
+
+    if work_dir is not None:
+        return _extract_and_analyze(work_dir)
+    with tempfile.TemporaryDirectory(prefix="hornero-qa-video-") as tmp:
+        return _extract_and_analyze(Path(tmp))
 
 
 def evaluate(report: dict[str, Any], budgets: PerfBudgets) -> dict[str, Any]:

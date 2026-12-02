@@ -314,7 +314,9 @@ def _perf_motion(_: QAState, args: argparse.Namespace) -> int:
     from hornero_qa.perf_motion import (
         DEFAULT_CACHE,
         PerfBudgets,
+        PerfMotionError,
         analyze_frames,
+        analyze_video,
         evaluate,
         run_offscreen,
         sample_process,
@@ -332,6 +334,22 @@ def _perf_motion(_: QAState, args: argparse.Namespace) -> int:
             return EXIT_INCONCLUSIVE
         result = analyze_frames(frames)
         print(json.dumps(result, indent=2))
+        return EXIT_OK if result["flicker_count"] == 0 else EXIT_FAIL
+    if args.perf_cmd == "analyze-video":
+        try:
+            result = analyze_video(
+                Path(args.video),
+                fps=args.fps,
+                work_dir=Path(args.work_dir) if args.work_dir else None,
+            )
+        except (PerfMotionError, ValueError) as exc:
+            print(f"hornero-qa: {exc}", file=sys.stderr)
+            return EXIT_INCONCLUSIVE
+        encoded = json.dumps(result, indent=2)
+        if args.out:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(encoded + "\n", encoding="utf-8")
+        print(encoded)
         return EXIT_OK if result["flicker_count"] == 0 else EXIT_FAIL
     if args.perf_cmd == "offscreen":
         report = run_offscreen(Path(args.shell), out, seconds=args.seconds)
@@ -504,6 +522,11 @@ def build_parser() -> argparse.ArgumentParser:
     pp = psub.add_parser("analyze-frames", help="anti-flicker analysis of a PNG frame series")
     pp.add_argument("--frames", required=True, help="directory of ordered *.png frames")
     pp.add_argument("--out")
+    pp = psub.add_parser("analyze-video", help="extract PNG frames from a video and analyze for flicker")
+    pp.add_argument("video", help="path to recorded video file")
+    pp.add_argument("--fps", type=float, default=15.0, help="frame extraction rate (default: 15.0)")
+    pp.add_argument("--work-dir", help="optional directory for extracted frame PNGs")
+    pp.add_argument("--out", help="optional path to write JSON analysis")
     pp = psub.add_parser("offscreen", help="run qs offscreen (isolated env) and sample it")
     pp.add_argument("--shell", required=True, help="path to shell.qml of the shell checkout under test")
     pp.add_argument("--seconds", type=float, default=8.0)
