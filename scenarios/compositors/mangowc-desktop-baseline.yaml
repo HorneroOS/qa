@@ -1,0 +1,100 @@
+id: compositors/mangowc-desktop-baseline
+purpose: >-
+  Hornero Desktop starts under MangoWC with live MANGO_INSTANCE_SIGNATURE and
+  mmsg tag/monitor/client streams (tags and windowGeometry supported;
+  workspaces: false per shell#780) while shared Shell, theme, launcher, layout
+  picker, lock, and wlr portal remain usable. Guards HorneroOS/config#207 and
+  HorneroOS/shell#778/#780; NOT RUN in a tracked KVM bundle yet.
+covers: [config#207, shell#778, shell#780]
+requires:
+  engine: native
+  compositor: mangowc
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-day
+  commands:
+    - mkdir -p ~/Pictures/Screenshots
+instruction: >-
+  Use Hornero Desktop in an experimental MangoWC session: verify live mmsg
+  output/tag streams, inspect the rail, open and dismiss the launcher, switch
+  tags, inspect the Layout Picker and Control Center, lock and unlock, and
+  verify wlr portal and zero QML errors.
+steps:
+  - probe:
+      run: "pgrep -x mango >/dev/null && test -n \"${MANGO_INSTANCE_SIGNATURE:-}\" && mmsg -g -o | grep -q . && echo true"
+      equals: "true"
+      retry_s: 10
+  - probe:
+      run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
+      contains: "org.freedesktop.portal.ScreenCast"
+      retry_s: 15
+  - probe:
+      run: "qs ipc call wallpaper list | grep -F '/usr/share/hornero/wallpapers/hornero-signal-day/hornero-signal-day-01.png'"
+      contains: "hornero-signal-day-01.png"
+      retry_s: 15
+  - probe:
+      run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'"
+      equals: "true"
+      retry_s: 10
+  - probe:
+      run: "qs ipc call drawers state launcher"
+      equals: "false"
+      retry_s: 5
+  - screenshot: mangowc-hornero-left
+  - key: super+d
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 8}
+  - screenshot: mangowc-launcher
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - key: super+2
+  - wait: {stable: 0.4, timeout: 6}
+  - screenshot: mangowc-tag-two
+  - key: super+1
+  - wait: {stable: 0.4, timeout: 6}
+  - screenshot: mangowc-tag-one
+  - key: super+shift+b
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "true", retry_s: 8}
+  - screenshot: mangowc-layout-picker
+  - key: escape
+  - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
+  - probe:
+      run: "qs ipc call controlCenter open appearance"
+      contains: "opened: appearance"
+  - wait: {stable: 0.5, timeout: 8}
+  - screenshot: mangowc-control-center
+  - probe:
+      run: "qs ipc call controlCenter close"
+      contains: "closed"
+  - probe:
+      run: "qs ipc call lock lock; qs ipc call lock isLocked"
+      equals: "true"
+      retry_s: 5
+  - type: hornero
+  - key: enter
+  - probe:
+      run: "qs ipc call lock isLocked"
+      equals: "false"
+      retry_s: 10
+proof:
+  - note: MangoWC process, instance signature, and mmsg output stream are live.
+    probe:
+      run: "pgrep -x mango >/dev/null && test -n \"${MANGO_INSTANCE_SIGNATURE:-}\" && mmsg -g -o | grep -q . && echo true"
+      equals: "true"
+  - note: Shared Hornero Shell bar renders visibly on MangoWC.
+    probe: {run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'", equals: "true"}
+  - note: Hornero Shell stays responsive with launcher closed after MangoWC interactions.
+    probe: {run: "qs ipc call drawers state launcher", equals: "false"}
+  - note: Hornero Signal Day remains active in the shared Shell appearance system.
+    probe: {run: "horneroctl appearance theme get", contains: "hornero-signal-day"}
+  - note: MangoWC portal backend exposes ScreenCast via xdg-desktop-portal-wlr.
+    probe:
+      run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
+      contains: "org.freedesktop.portal.ScreenCast"
+  - note: Zero QML runtime errors during MangoWC session.
+    probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
+  - screenshot: final
+media: [mangowc-hornero-left, mangowc-launcher, mangowc-tag-two, mangowc-layout-picker, mangowc-control-center]
+budget: {wall_s: 240, max_actions: 25}
+artifacts: {screenshots: always, logs: on-failure}

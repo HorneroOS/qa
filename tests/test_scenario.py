@@ -22,9 +22,13 @@ def test_minimal_defaults() -> None:
     assert sc.requires.get("compositor") is None
 
 
-def test_scenario_can_require_niri() -> None:
-    sc = parse(MINIMAL.replace("proof:\n", "requires: {compositor: niri}\nproof:\n"))
-    assert sc.requires["compositor"] == "niri"
+@pytest.mark.parametrize(
+    "compositor",
+    ["hyprland", "niri", "sway", "scroll", "miraclewm", "mangowc", "labwc"],
+)
+def test_scenario_can_require_any_declared_compositor(compositor: str) -> None:
+    sc = parse(MINIMAL.replace("proof:\n", f"requires: {{compositor: {compositor}}}\nproof:\n"))
+    assert sc.requires["compositor"] == compositor
 
 
 def test_scenario_contrast_probe_schema() -> None:
@@ -57,7 +61,7 @@ def test_scenario_contrast_probe_schema() -> None:
         ("steps: [{pause: 9}]", "steps/0/pause"),
         ("covers: [not-an-issue]", "covers/0"),
         ("requires: {outputs: 5}", "requires/outputs"),
-        ("requires: {compositor: labwc}", "requires/compositor"),
+        ("requires: {compositor: unknown-wm}", "requires/compositor"),
         ("bogus: 1", "<root>"),
     ],
 )

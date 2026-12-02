@@ -16,8 +16,10 @@ from PIL import Image
 from hornero_qa.cli import main
 from hornero_qa.perf_motion import (
     PerfBudgets,
+    PerfMotionError,
     ProcSample,
     analyze_frames,
+    analyze_video,
     cpu_percent_between,
     evaluate,
     percentile,
@@ -37,6 +39,13 @@ PERF_SCENARIOS = (
 
 def _write_frame(path: Path, value: int, size: tuple[int, int] = (64, 48)) -> Path:
     Image.fromarray(np.full((size[1], size[0]), value, dtype=np.uint8), mode="L").save(path)
+    return path
+
+
+def _write_noisy_frame(path: Path, base: int, delta_pixels: int, delta_value: int) -> Path:
+    arr = np.full((48, 64), base, dtype=np.uint8)
+    arr.flat[:delta_pixels] = np.clip(base + delta_value, 0, 255)
+    Image.fromarray(arr, mode="L").save(path)
     return path
 
 
@@ -103,6 +112,56 @@ def test_analyze_frames_detects_non_monotonic(tmp_path: Path) -> None:
     assert "non-monotonic" in kinds
 
 
+def test_analyze_frames_settled_tail_and_lead_in_are_not_stalled(tmp_path: Path) -> None:
+    # Early-finish transition holding settled tail: 20 -> 60 -> 100 -> 100 -> 100 -> 100
+    for i, value in enumerate((20, 60, 100, 100, 100, 100)):
+        _write_frame(tmp_path / f"tail_{i}.png", value)
+    tail_result = analyze_frames(sorted(tmp_path.glob("tail_*.png")))
+    assert tail_result["flicker_count"] == 0
+    assert tail_result["settled_frame_index"] == 2
+
+    # Lead-in of identical frames + smooth transition + settled tail
+    for i, value in enumerate((10, 10, 10, 60, 120, 180, 180, 180)):
+        _write_frame(tmp_path / f"lead_{i}.png", value)
+    lead_result = analyze_frames(sorted(tmp_path.glob("lead_*.png")))
+    assert lead_result["flicker_count"] == 0
+    assert lead_result["settled_frame_index"] == 5
+
+
+def test_analyze_frames_detects_mid_transition_stall(tmp_path: Path) -> None:
+    for i, value in enumerate((10, 90, 90, 90, 200)):
+        _write_frame(tmp_path / f"f{i}.png", value)
+    result = analyze_frames(sorted(tmp_path.glob("*.png")))
+    assert result["flicker_events"] == [{"kind": "stalled", "frame": 3, "run": 3}]
+    assert result["flicker_count"] == 1
+    assert result["settled_frame_index"] == 4
+
+
+def test_analyze_frames_non_monotonic_ignores_settled_noise_but_catches_bounces(tmp_path: Path) -> None:
+    # 3 pixels * 100 / 3072 px ~= 0.0977 luminance (< 0.15 settled noise)
+    _write_frame(tmp_path / "n0.png", 10)
+    _write_frame(tmp_path / "n1.png", 100)
+    _write_noisy_frame(tmp_path / "n2.png", 200, delta_pixels=3, delta_value=40)
+    _write_frame(tmp_path / "n3.png", 200)
+    _write_noisy_frame(tmp_path / "n4.png", 200, delta_pixels=3, delta_value=40)
+    _write_frame(tmp_path / "n5.png", 200)
+    settled_noise = analyze_frames(sorted(tmp_path.glob("n*.png")))
+    assert settled_noise["flicker_count"] == 0
+    assert settled_noise["settled_frame_index"] == 2
+
+    # Real bounce (> 0.25) after reaching final luminance still triggers non-monotonic.
+    for i, value in enumerate((10, 100, 200, 198, 200)):
+        _write_frame(tmp_path / f"b{i}.png", value)
+    bounced = analyze_frames(sorted(tmp_path.glob("b*.png")))
+    assert "non-monotonic" in {e["kind"] for e in bounced["flicker_events"]}
+
+    # Small regression (> 0.05) during active motion still triggers non-monotonic.
+    for i, value in enumerate((10, 100, 150, 149, 200)):
+        _write_frame(tmp_path / f"m{i}.png", value)
+    motion_dip = analyze_frames(sorted(tmp_path.glob("m*.png")))
+    assert "non-monotonic" in {e["kind"] for e in motion_dip["flicker_events"]}
+
+
 def test_evaluate_enforces_budgets() -> None:
     ok = {
         "process": {"rss_kb": 100, "cpu_percent": 1.0},
@@ -160,3 +219,107 @@ def test_cli_perf_motion_offscreen_inconclusive_without_shell(tmp_path: Path) ->
     assert report["verdict"] in ("measured", "inconclusive")
     assert rc in (0, 2)
     assert time.time() > 0  # report was produced by a real run
+
+
+def test_analyze_video_extracts_and_analyzes_frames(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    video = tmp_path / "transition.mkv"
+    video.write_bytes(b"fake-mkv")
+    work_dir = tmp_path / "frames"
+    seen_cmds: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen_cmds.append(cmd)
+        out_dir = Path(cmd[-1]).parent
+        for idx, value in enumerate((20, 60, 120, 180, 180), start=1):
+            _write_frame(out_dir / f"frame-{idx:04d}.png", value)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = analyze_video(video, fps=15.0, work_dir=work_dir)
+    assert seen_cmds == [
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(video),
+            "-vf",
+            "fps=15.0",
+            str(work_dir / "frame-%04d.png"),
+        ]
+    ]
+    assert result["video_path"] == str(video)
+    assert result["fps"] == 15.0
+    assert result["frames"] == 5
+    assert result["settled_frame_index"] == 3
+    assert result["flicker_count"] == 0
+
+
+def test_analyze_video_handles_missing_ffmpeg_explicitly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = tmp_path / "transition.mkv"
+    video.write_bytes(b"fake-mkv")
+
+    def missing_ffmpeg(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError("ffmpeg")
+
+    monkeypatch.setattr(subprocess, "run", missing_ffmpeg)
+    with pytest.raises(PerfMotionError, match="ffmpeg is not installed"):
+        analyze_video(video)
+
+    rc = main(["perf-motion", "analyze-video", str(video)])
+    assert rc == 2
+    assert "ffmpeg is not installed" in capsys.readouterr().err
+
+
+def test_analyze_video_rejects_bad_inputs_and_ffmpeg_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    missing_video = tmp_path / "missing.mkv"
+    with pytest.raises(PerfMotionError, match="video file not found"):
+        analyze_video(missing_video)
+
+    video = tmp_path / "transition.mkv"
+    video.write_bytes(b"fake-mkv")
+    with pytest.raises(ValueError, match="fps must be a positive"):
+        analyze_video(video, fps=0.0)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="invalid stream"),
+    )
+    with pytest.raises(PerfMotionError, match="invalid stream"):
+        analyze_video(video)
+
+    def one_frame(cmd: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
+        _write_frame(Path(cmd[-1]).parent / "frame-0001.png", 100)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", one_frame)
+    with pytest.raises(PerfMotionError, match="need >=2 extracted PNG frames"):
+        analyze_video(video)
+
+
+def test_cli_perf_motion_analyze_video_reports_flicker_and_writes_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = tmp_path / "flicker.mkv"
+    video.write_bytes(b"fake-mkv")
+    out_json = tmp_path / "report" / "video.json"
+
+    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        out_dir = Path(cmd[-1]).parent
+        for idx, value in enumerate((80, 120, 0, 160, 200), start=1):
+            _write_frame(out_dir / f"frame-{idx:04d}.png", value)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    rc = main(["perf-motion", "analyze-video", str(video), "--fps", "24", "--out", str(out_json)])
+    assert rc == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["video_path"] == str(video)
+    assert payload["fps"] == 24.0
+    assert payload["flicker_count"] >= 1
+    assert json.loads(out_json.read_text(encoding="utf-8")) == payload

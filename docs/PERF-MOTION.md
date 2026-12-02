@@ -30,6 +30,9 @@ uv run hornero-qa perf-motion sample-proc --pid <pid> --seconds 3
 # Anti-flicker analysis of a captured frame series (guest bundle screenshots)
 uv run hornero-qa perf-motion analyze-frames --frames <dir-with-ordered-pngs>
 
+# Extract PNG frames from a recorded video via ffmpeg and analyze for flicker
+uv run hornero-qa perf-motion analyze-video <video-path> --fps 15
+
 # Guest lane (approved KVM window, ready image required)
 uv run hornero-qa run perf/motion-dashboard
 uv run hornero-qa run perf/motion-panel-switch

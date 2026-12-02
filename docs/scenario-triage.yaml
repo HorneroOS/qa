@@ -960,3 +960,23 @@ scenarios:
     decision: fix
     rationale: "Niri multi-monitor acceptance (NOT RUN in tracked KVM bundle yet): verifies two-output Niri rendering with Cockpit Clear bars. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Niri Living Desktop ready image."
+  compositors/sway-desktop-baseline:
+    decision: fix
+    rationale: "Experimental Sway baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies Quickshell.I3 workspace/monitor streams (window summaries honestly empty per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: build a Sway ready image and execute in an approved KVM window."
+  compositors/scroll-desktop-baseline:
+    decision: fix
+    rationale: "Experimental Scroll baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies Quickshell.I3 workspace/monitor streams (window summaries honestly empty per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: build a Scroll ready image and execute in an approved KVM window."
+  compositors/miraclewm-desktop-baseline:
+    decision: fix
+    rationale: "Experimental Miracle-WM baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies MIRACLESOCK/I3SOCK i3-IPC session (window summaries honestly empty per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: build a Miracle-WM ready image and execute in an approved KVM window."
+  compositors/mangowc-desktop-baseline:
+    decision: fix
+    rationale: "Experimental MangoWC baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies MANGO_INSTANCE_SIGNATURE and mmsg tag/monitor streams (tags/windowGeometry supported; workspaces: false per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: build a MangoWC ready image and execute in an approved KVM window."
+  compositors/labwc-desktop-baseline:
+    decision: fix
+    rationale: "Experimental labwc baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies honest workspace unavailability (Quickshell 0.3.2 lacks ext-workspace-v1 per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: build a labwc ready image and execute in an approved KVM window."
