@@ -59,7 +59,7 @@ steps:
   - screenshot: mangowc-layout-picker
   - key: escape
   - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
-  - key: super+comma
+  - key: super+,
   - wait: {changed: true, stable: 0.5, timeout: 8}
   - screenshot: mangowc-control-center
   - key: escape
@@ -90,6 +90,10 @@ proof:
     probe:
       run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
       contains: "org.freedesktop.portal.ScreenCast"
+  - note: horneroctl compositor detection identifies MangoWC with detection-only CLI capability.
+    probe:
+      run: "horneroctl --json compositor detect | jq -er '.data.backend == \"mango\" and .data.capabilities == \"detection\"'"
+      equals: "true"
   - note: Zero QML runtime errors during MangoWC session.
     probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
   - screenshot: final
