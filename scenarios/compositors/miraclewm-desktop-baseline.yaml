@@ -18,12 +18,12 @@ setup:
     - mkdir -p ~/Pictures/Screenshots
 instruction: >-
   Use Hornero Desktop in an experimental Miracle-WM session: verify the live
-  compositor process and i3-IPC socket, inspect the rail, open and dismiss the
-  launcher, inspect the Layout Picker and Control Center, lock and unlock, and
-  verify wlr portal and zero QML errors.
+  miracle-wm process and Wayland runtime socket, inspect the rail, open and
+  dismiss the launcher, inspect the Layout Picker and Control Center, lock and
+  unlock, and verify wlr portal and zero QML errors.
 steps:
   - probe:
-      run: "pgrep -xo miracle-wm >/dev/null && test -S \"$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY\" && echo true"
+      run: "wl=\"${WAYLAND_DISPLAY:-wayland-0}\"; case \"$wl\" in /*) ;; *) wl=\"${XDG_RUNTIME_DIR}/${wl}\" ;; esac; pgrep -xo miracle-wm >/dev/null && test -S \"$wl\" && echo true"
       equals: "true"
       retry_s: 10
   - probe:
@@ -53,7 +53,7 @@ steps:
   - screenshot: miraclewm-layout-picker
   - key: escape
   - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
-  - key: super+comma
+  - key: super+,
   - wait: {changed: true, stable: 0.5, timeout: 8}
   - screenshot: miraclewm-control-center
   - key: escape
@@ -72,7 +72,7 @@ steps:
 proof:
   - note: Miracle-WM process and Wayland runtime socket are live.
     probe:
-      run: "pgrep -xo miracle-wm >/dev/null && test -S \"$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY\" && echo true"
+      run: "wl=\"${WAYLAND_DISPLAY:-wayland-0}\"; case \"$wl\" in /*) ;; *) wl=\"${XDG_RUNTIME_DIR}/${wl}\" ;; esac; pgrep -xo miracle-wm >/dev/null && test -S \"$wl\" && echo true"
       equals: "true"
   - note: Shared Hornero Shell bar renders visibly on Miracle-WM.
     probe: {run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'", equals: "true"}
@@ -84,6 +84,10 @@ proof:
     probe:
       run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
       contains: "org.freedesktop.portal.ScreenCast"
+  - note: horneroctl compositor detection identifies Miracle-WM with detection-only CLI capability.
+    probe:
+      run: "horneroctl --json compositor detect | jq -er '.data.backend == \"miracle\" and .data.capabilities == \"detection\"'"
+      equals: "true"
   - note: Zero QML runtime errors during Miracle-WM session.
     probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
   - screenshot: final

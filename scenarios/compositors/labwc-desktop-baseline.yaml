@@ -24,7 +24,7 @@ instruction: >-
   portal and zero QML errors without claiming ext-workspace support.
 steps:
   - probe:
-      run: "pgrep -x labwc >/dev/null && test -n \"${LABWC_PID:-}\" && echo true"
+      run: "pgrep -xo labwc >/dev/null && test -n \"${LABWC_PID:-}\" && echo true"
       equals: "true"
       retry_s: 10
   - probe:
@@ -54,7 +54,7 @@ steps:
   - screenshot: labwc-layout-picker
   - key: escape
   - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
-  - key: super+comma
+  - key: super+,
   - wait: {changed: true, stable: 0.5, timeout: 8}
   - screenshot: labwc-control-center
   - key: escape
@@ -73,7 +73,7 @@ steps:
 proof:
   - note: labwc process and LABWC_PID environment are live.
     probe:
-      run: "pgrep -x labwc >/dev/null && test -n \"${LABWC_PID:-}\" && echo true"
+      run: "pgrep -xo labwc >/dev/null && test -n \"${LABWC_PID:-}\" && echo true"
       equals: "true"
   - note: Shared Hornero Shell bar renders visibly on labwc.
     probe: {run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'", equals: "true"}
@@ -85,6 +85,10 @@ proof:
     probe:
       run: "gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --recurse | grep -F org.freedesktop.portal.ScreenCast"
       contains: "org.freedesktop.portal.ScreenCast"
+  - note: horneroctl compositor detection identifies labwc with detection-only CLI capability.
+    probe:
+      run: "horneroctl --json compositor detect | jq -er '.data.backend == \"labwc\" and .data.capabilities == \"detection\"'"
+      equals: "true"
   - note: Zero QML runtime errors during labwc session.
     probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
   - screenshot: final

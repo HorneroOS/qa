@@ -371,6 +371,39 @@ def _visual_evidence(_: QAState, args: argparse.Namespace) -> int:
     return EXIT_OK if report["verdict"] == "pass" else EXIT_INCONCLUSIVE
 
 
+def _showcase(_: QAState, args: argparse.Namespace) -> int:
+    from hornero_qa.showcase import ShowcaseError, run_showcase
+
+    if args.showcase_cmd != "run":
+        return EXIT_USAGE
+    if args.only and args.composition:
+        print("hornero-qa: --only cannot be combined with --composition", file=sys.stderr)
+        return EXIT_USAGE
+    only_ids = [part.strip() for raw in args.only for part in raw.split(",") if part.strip()]
+    if args.only and not only_ids:
+        print("hornero-qa: --only requires at least one composition id", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        manifest = run_showcase(
+            Path(args.shell),
+            Path(args.out),
+            config_dir=Path(args.config) if args.config else None,
+            plugins_dir=Path(args.plugins) if args.plugins else None,
+            backend=args.backend,
+            composition_ids=(only_ids or args.composition or None),
+            preserve_existing=bool(only_ids),
+            width=args.width,
+            height=args.height,
+            fps=args.fps,
+            duration_s=args.duration,
+        )
+    except ShowcaseError as exc:
+        print(f"hornero-qa: {exc}", file=sys.stderr)
+        return EXIT_FAIL
+    print(json.dumps(manifest, indent=2))
+    return EXIT_OK
+
+
 def _studio_gate(state: QAState, args: argparse.Namespace) -> int:
     return _gate(state, args, evaluate_studio_gate)
 
@@ -538,6 +571,39 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--shell", required=True, help="path to HorneroOS/shell checkout (read-only)")
     v.add_argument("--out", required=True, help="output dir for PNGs + visual-evidence.json")
 
+    s = sub.add_parser("showcase", help="capture Shell 2.0.0 6-composition showcase media + manifest")
+    scsub = s.add_subparsers(dest="showcase_cmd", required=True)
+    sc = scsub.add_parser("run", help="capture showcase PNGs, MP4/WebM clips, and manifest.json")
+    sc.add_argument("--shell", required=True, help="path to HorneroOS/shell checkout (read-only)")
+    sc.add_argument("--config", help="optional path to HorneroOS/config checkout (themes + wallpapers)")
+    sc.add_argument("--plugins", help="optional path to HorneroOS/plugins checkout")
+    sc.add_argument("--out", required=True, help="output directory for showcase media and manifest.json")
+    sc.add_argument(
+        "--backend",
+        choices=["auto", "hyprland-headless", "offscreen"],
+        default="auto",
+        help="capture backend (auto: prefers headless Hyprland, falls back honestly to offscreen)",
+    )
+    sc.add_argument(
+        "--composition",
+        action="append",
+        default=[],
+        help="optional composition id to capture (repeatable; defaults to all 6)",
+    )
+    sc.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        help=(
+            "regenerate only the specified composition id(s) (repeatable or comma-separated) "
+            "while preserving existing entries in manifest.json"
+        ),
+    )
+    sc.add_argument("--width", type=int, default=1920)
+    sc.add_argument("--height", type=int, default=1080)
+    sc.add_argument("--fps", type=int, default=15)
+    sc.add_argument("--duration", type=float, default=2.0)
+
     s = sub.add_parser(
         "studio-gate",
         help="check the Studio evidence matrix without changing edition maturity",
@@ -581,6 +647,7 @@ COMMANDS = {
     "studio-gate": _studio_gate,
     "gaming-gate": _gaming_gate,
     "perf-motion": _perf_motion,
+    "showcase": _showcase,
     "visual-evidence": _visual_evidence,
     "web": _web,
 }
