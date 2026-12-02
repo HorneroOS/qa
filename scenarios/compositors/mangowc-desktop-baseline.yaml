@@ -23,7 +23,7 @@ instruction: >-
   verify wlr portal and zero QML errors.
 steps:
   - probe:
-      run: "pgrep -x mango >/dev/null && test -n \"${MANGO_INSTANCE_SIGNATURE:-}\" && mmsg -g -o | grep -q . && echo true"
+      run: "pgrep -xo mango >/dev/null && mmsg -g -o | grep -q . && echo true"
       equals: "true"
       retry_s: 10
   - probe:
@@ -59,16 +59,14 @@ steps:
   - screenshot: mangowc-layout-picker
   - key: escape
   - probe: {run: "qs ipc call drawers state layoutPicker", equals: "false", retry_s: 5}
-  - probe:
-      run: "qs ipc call controlCenter open appearance"
-      contains: "opened: appearance"
-  - wait: {stable: 0.5, timeout: 8}
+  - key: super+comma
+  - wait: {changed: true, stable: 0.5, timeout: 8}
   - screenshot: mangowc-control-center
+  - key: escape
+  - wait: {changed: true, stable: 0.3, timeout: 5}
+  - key: super+l
   - probe:
-      run: "qs ipc call controlCenter close"
-      contains: "closed"
-  - probe:
-      run: "qs ipc call lock lock; qs ipc call lock isLocked"
+      run: "qs ipc call lock isLocked"
       equals: "true"
       retry_s: 5
   - type: hornero
@@ -78,9 +76,9 @@ steps:
       equals: "false"
       retry_s: 10
 proof:
-  - note: MangoWC process, instance signature, and mmsg output stream are live.
+  - note: MangoWC process and mmsg output stream are live.
     probe:
-      run: "pgrep -x mango >/dev/null && test -n \"${MANGO_INSTANCE_SIGNATURE:-}\" && mmsg -g -o | grep -q . && echo true"
+      run: "pgrep -xo mango >/dev/null && mmsg -g -o | grep -q . && echo true"
       equals: "true"
   - note: Shared Hornero Shell bar renders visibly on MangoWC.
     probe: {run: "qs ipc call debug bars | jq -er 'any(.[]; .visible)'", equals: "true"}

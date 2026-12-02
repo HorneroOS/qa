@@ -138,12 +138,12 @@ def test_analyze_frames_detects_mid_transition_stall(tmp_path: Path) -> None:
 
 
 def test_analyze_frames_non_monotonic_ignores_settled_noise_but_catches_bounces(tmp_path: Path) -> None:
-    # 3 pixels * 100 / 3072 px ~= 0.0977 luminance (< 0.15 settled noise)
+    # 11 pixels * 40 / 3072 px ~= 0.1432 luminance (> 0.05 motion margin, <= 0.15 settled noise)
     _write_frame(tmp_path / "n0.png", 10)
     _write_frame(tmp_path / "n1.png", 100)
-    _write_noisy_frame(tmp_path / "n2.png", 200, delta_pixels=3, delta_value=40)
+    _write_noisy_frame(tmp_path / "n2.png", 200, delta_pixels=11, delta_value=40)
     _write_frame(tmp_path / "n3.png", 200)
-    _write_noisy_frame(tmp_path / "n4.png", 200, delta_pixels=3, delta_value=40)
+    _write_noisy_frame(tmp_path / "n4.png", 200, delta_pixels=11, delta_value=40)
     _write_frame(tmp_path / "n5.png", 200)
     settled_noise = analyze_frames(sorted(tmp_path.glob("n*.png")))
     assert settled_noise["flicker_count"] == 0
@@ -323,3 +323,23 @@ def test_cli_perf_motion_analyze_video_reports_flicker_and_writes_out(
     assert payload["fps"] == 24.0
     assert payload["flicker_count"] >= 1
     assert json.loads(out_json.read_text(encoding="utf-8")) == payload
+
+
+def test_analyze_video_sorts_frames_numerically_across_10000_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    video = tmp_path / "long.mkv"
+    video.write_bytes(b"fake-mkv")
+
+    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        out_dir = Path(cmd[-1]).parent
+        # Lexicographic sort would place frame-10000.png before frame-9998.png, creating a non-monotonic jump.
+        for idx, value in ((9998, 40), (9999, 120), (10000, 200), (10001, 200)):
+            _write_frame(out_dir / f"frame-{idx:04d}.png", value)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = analyze_video(video, fps=15.0)
+    assert result["mean_luminance"] == [40.0, 120.0, 200.0, 200.0]
+    assert result["settled_frame_index"] == 2
+    assert result["flicker_count"] == 0

@@ -278,6 +278,20 @@ class NativeEngine:
             'niri_socket="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s '
             '-name "niri.*.${niri_pid}.sock" -print -quit)"; '
             'NIRI_SOCKET="${NIRI_SOCKET:-$niri_socket}"; export NIRI_SOCKET; fi; '
+            'sway_pid="$(pgrep -xo sway || true)"; '
+            'if [ -n "$sway_pid" ]; then '
+            'sway_socket="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s '
+            '-name "sway-ipc.*.${sway_pid}.sock" -print -quit)"; '
+            'SWAYSOCK="${SWAYSOCK:-$sway_socket}"; export SWAYSOCK; fi; '
+            'scroll_pid="$(pgrep -xo scroll || true)"; '
+            'if [ -n "$scroll_pid" ]; then '
+            'scroll_socket="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s '
+            '\\( -name "scroll-ipc.*.${scroll_pid}.sock" -o -name "sway-ipc.*.${scroll_pid}.sock" \\) '
+            '-print -quit)"; '
+            'SCROLLSOCK="${SCROLLSOCK:-$scroll_socket}"; SWAYSOCK="${SWAYSOCK:-$scroll_socket}"; '
+            "export SCROLLSOCK SWAYSOCK; fi; "
+            'labwc_pid="$(pgrep -xo labwc || true)"; '
+            'if [ -n "$labwc_pid" ]; then LABWC_PID="${LABWC_PID:-$labwc_pid}"; export LABWC_PID; fi; '
         )
         argv = [
             "ssh",

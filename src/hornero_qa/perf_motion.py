@@ -146,8 +146,20 @@ def _frame_array(path: Path) -> np.ndarray:
         return np.asarray(img.convert("L"), dtype=np.float64)
 
 
+def _frame_index(path: Path) -> tuple[int, int, str]:
+    """Sort ``frame-NNNN.png`` numerically across the 9999 -> 10000 boundary."""
+    suffix = path.stem.rsplit("-", 1)[-1]
+    if suffix.isdigit():
+        return (0, int(suffix), path.name)
+    return (1, 0, path.name)
+
+
 def analyze_frames(frame_paths: list[Path]) -> dict[str, Any]:
     """Anti-flicker analysis over an ordered intermediate-frame series.
+
+    Processes frames in a bounded-memory streaming pass (keeping at most the
+    first, last, previous, and current frame arrays in memory) so long video
+    recordings do not exhaust host RAM.
 
     Flicker events (all deterministic, documented thresholds):
     - ``blank-mid-transition``: mean luminance < 2.0 or > 253.0 strictly inside the series.
@@ -158,51 +170,89 @@ def analyze_frames(frame_paths: list[Path]) -> dict[str, Any]:
       0.05 margin during motion and a 0.25 margin once settled (<= 0.25 from final)
       so <= 0.15 luminance encoding/sensor noise on settled frames does not false-trigger.
     """
-    frames = [_frame_array(p) for p in frame_paths]
+    n_frames = len(frame_paths)
+    if n_frames == 0:
+        return {
+            "frames": 0,
+            "mean_luminance": [],
+            "mean_abs_diff": [],
+            "settled_frame_index": None,
+            "flicker_events": [],
+            "flicker_count": 0,
+        }
+
+    first_frame = _frame_array(frame_paths[0])
+    last_frame = first_frame if n_frames == 1 else _frame_array(frame_paths[-1])
+    total_delta = float(np.abs(last_frame - first_frame).mean())
+
     diffs: list[float] = []
     means: list[float] = []
-    events: list[dict[str, Any]] = []
-    for i, frame in enumerate(frames):
-        means.append(round(float(frame.mean()), 3))
-        if i:
-            diffs.append(round(float(np.abs(frame - frames[i - 1]).mean()), 4))
-    dist_end = [float(np.abs(f - frames[-1]).mean()) for f in frames] if frames else []
-    settled_frame_index: int | None = None
-    if frames:
-        settled_idx = len(frames) - 1
-        while settled_idx > 0 and dist_end[settled_idx - 1] <= SETTLE_ENDPOINT_DISTANCE_MIN:
-            settled_idx -= 1
-        settled_frame_index = settled_idx
-    if len(frames) >= 3:
-        for i in range(1, len(frames) - 1):
-            if means[i] < 2.0 or means[i] > 253.0:
-                events.append({"kind": "blank-mid-transition", "frame": i, "mean": means[i]})
-        dist_start = [float(np.abs(f - frames[0]).mean()) for f in frames]
-        total_delta = dist_end[0]
-        stall = 1
-        for i in range(1, len(frames)):
-            stall = stall + 1 if diffs[i - 1] < STALL_FRAME_DIFF_THRESHOLD else 1
-            if (
-                stall >= STALL_MIN_RUN
-                and total_delta > TRANSITION_TOTAL_DELTA_MIN
-                and dist_start[i] > SETTLE_ENDPOINT_DISTANCE_MIN
-                and dist_end[i] > SETTLE_ENDPOINT_DISTANCE_MIN
-            ):
-                events.append({"kind": "stalled", "frame": i, "run": stall})
-                stall = 1
-        for i in range(2, len(frames)):
+    dist_end: list[float] = []
+    blank_events: list[dict[str, Any]] = []
+    stall_events: list[dict[str, Any]] = []
+    non_monotonic_events: list[dict[str, Any]] = []
+
+    prev_frame: np.ndarray | None = None
+    stall = 1
+    for i, path in enumerate(frame_paths):
+        if i == 0:
+            frame = first_frame
+        elif i == n_frames - 1:
+            frame = last_frame
+        else:
+            frame = _frame_array(path)
+
+        mean_lum = round(float(frame.mean()), 3)
+        means.append(mean_lum)
+        dist_end_i = (
+            0.0
+            if i == n_frames - 1
+            else (total_delta if i == 0 else float(np.abs(frame - last_frame).mean()))
+        )
+        dist_end.append(dist_end_i)
+
+        if prev_frame is not None:
+            diff = round(float(np.abs(frame - prev_frame).mean()), 4)
+            diffs.append(diff)
+            if n_frames >= 3:
+                stall = stall + 1 if diff < STALL_FRAME_DIFF_THRESHOLD else 1
+                dist_start_i = float(np.abs(frame - first_frame).mean())
+                if (
+                    stall >= STALL_MIN_RUN
+                    and total_delta > TRANSITION_TOTAL_DELTA_MIN
+                    and dist_start_i > SETTLE_ENDPOINT_DISTANCE_MIN
+                    and dist_end_i > SETTLE_ENDPOINT_DISTANCE_MIN
+                ):
+                    stall_events.append({"kind": "stalled", "frame": i, "run": stall})
+                    stall = 1
+
+        if n_frames >= 3 and 0 < i < n_frames - 1 and (mean_lum < 2.0 or mean_lum > 253.0):
+            blank_events.append({"kind": "blank-mid-transition", "frame": i, "mean": mean_lum})
+
+        prev_frame = frame
+
+    settled_idx = n_frames - 1
+    while settled_idx > 0 and dist_end[settled_idx - 1] <= SETTLE_ENDPOINT_DISTANCE_MIN:
+        settled_idx -= 1
+
+    if n_frames >= 3:
+        for i in range(2, n_frames):
             margin = (
                 NON_MONOTONIC_SETTLED_MARGIN
                 if dist_end[i - 1] <= SETTLE_ENDPOINT_DISTANCE_MIN
                 else NON_MONOTONIC_MOTION_MARGIN
             )
             if dist_end[i] > dist_end[i - 1] + margin and dist_end[i - 1] < dist_end[i - 2]:
-                events.append({"kind": "non-monotonic", "frame": i, "dist_to_final": round(dist_end[i], 4)})
+                non_monotonic_events.append(
+                    {"kind": "non-monotonic", "frame": i, "dist_to_final": round(dist_end[i], 4)}
+                )
+
+    events = blank_events + stall_events + non_monotonic_events
     return {
-        "frames": len(frames),
+        "frames": n_frames,
         "mean_luminance": means,
         "mean_abs_diff": diffs,
-        "settled_frame_index": settled_frame_index,
+        "settled_frame_index": settled_idx,
         "flicker_events": events,
         "flicker_count": len(events),
     }
@@ -239,7 +289,7 @@ def analyze_video(video_path: Path, fps: float = 15.0, work_dir: Path | None = N
         if proc.returncode != 0:
             detail = proc.stderr.strip() or f"exit code {proc.returncode}"
             raise PerfMotionError(f"ffmpeg failed extracting frames from {video_path}: {detail}")
-        frames = sorted(frames_dir.glob("frame-*.png"))
+        frames = sorted(frames_dir.glob("frame-*.png"), key=_frame_index)
         if len(frames) < 2:
             raise PerfMotionError(f"need >=2 extracted PNG frames from {video_path}, got {len(frames)}")
         return {**analyze_frames(frames), "video_path": str(video_path), "fps": fps}

@@ -82,6 +82,17 @@ class RunOptions:
     sandbox: bool = True
 
 
+_COMPOSITOR_PROCESS_PROBES: dict[str, str] = {
+    "hyprland": "pgrep -x Hyprland || pgrep -x Hyprland-bin",
+    "niri": "pgrep -x niri",
+    "sway": "pgrep -x sway",
+    "scroll": "pgrep -x scroll",
+    "miraclewm": "pgrep -x miracle-wm",
+    "mangowc": "pgrep -x mango",
+    "labwc": "pgrep -x labwc",
+}
+
+
 @dataclass
 class _Attempt:
     scenario: Scenario
@@ -176,9 +187,7 @@ class _Attempt:
                 break
             time.sleep(1.0)
         else:
-            process = (
-                "pgrep -x niri" if compositor == "niri" else "pgrep -x Hyprland || pgrep -x Hyprland-bin"
-            )
+            process = _COMPOSITOR_PROCESS_PROBES.get(compositor, f"pgrep -x {shlex.quote(compositor)}")
             if self.probe(process).rc != 0:
                 raise QAError(FailureClass.PROVISIONING, f"{compositor} session never started")
             if self.probe("pgrep -x qs || pgrep -x quickshell").rc != 0:
