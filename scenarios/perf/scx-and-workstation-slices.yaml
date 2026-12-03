@@ -1,0 +1,112 @@
+id: perf/scx-and-workstation-slices
+purpose: >-
+  Validate Hornero Performance Platform contracts (SPEC R3): 7 hardware-aware
+  profiles via horneroctl perf list|status|set --dry-run, SCX scheduler list
+  and native EEVDF fallback via perf scheduler, single-scheduler exclusivity,
+  and mixed workstation systemd resource slice isolation (app-agents.slice,
+  app-models.slice, app-games.slice, app-studio.slice).
+instruction: >-
+  Inspect horneroctl perf and systemd slice configurations without mutating
+  active scheduler state.
+proof:
+  - note: horneroctl --json perf list exposes all 7 canonical performance profiles
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "list"], text=True, timeout=10))
+        profiles = json.loads(res["data"]["profiles"])
+        ids = {p["id"] for p in profiles}
+        expected = {"balanced", "performance", "development", "studio", "gaming", "competitive-gaming", "battery"}
+        ok = res["ok"] and expected <= ids
+        print(json.dumps({"ok": ok, "profiles": sorted(ids)}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: perf-list.json
+  - note: horneroctl --json perf status reports active profile, effective scheduler, and exclusivity status
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "status"], text=True, timeout=10))
+        data = res["data"]
+        ok = res["ok"] and data.get("exclusivity_ok") == "true" and bool(data.get("effective_scheduler"))
+        print(json.dumps({"ok": ok, "active_profile": data.get("active_profile"), "effective_scheduler": data.get("effective_scheduler")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: perf-status.json
+  - note: horneroctl --json perf scheduler list, status, and disable --dry-run verify SCX schedulers and EEVDF fallback
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        lst = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "scheduler", "list"], text=True, timeout=10))
+        st = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "scheduler", "status"], text=True, timeout=10))
+        dis = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "scheduler", "disable", "--dry-run"], text=True, timeout=10))
+        scheds = set(lst["data"]["schedulers"].split(","))
+        expected = {"scx_bpfland", "scx_lavd", "scx_rusty", "scx_flash", "scx_cosmos"}
+        ok = lst["ok"] and st["ok"] and dis["ok"] and expected <= scheds and dis["data"]["fallback"] == "eevdf" and lst["data"]["fallback"] == "eevdf"
+        print(json.dumps({"ok": ok, "schedulers": sorted(scheds), "effective": st["data"].get("effective_scheduler")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: perf-scheduler.json
+  - note: horneroctl --json perf set gaming --dry-run separates runtime actions from reboot-required changes
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "perf", "set", "gaming", "--dry-run"], text=True, timeout=10))
+        data = res["data"]
+        ok = res["ok"] and data.get("dry_run") == "true" and bool(data.get("runtime_actions")) and "restore_command" in data
+        print(json.dumps({"ok": ok, "systemd_slice": data.get("systemd_slice"), "reboot_required": data.get("reboot_required")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: perf-set-dry-run.json
+  - note: Single-scheduler exclusivity ensures auto-cpufreq, tuned, and ananicy-cpp are not co-active with SCX
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        units = ("auto-cpufreq.service", "tuned.service", "ananicy-cpp.service")
+        active = []
+        for u in units:
+            rc = subprocess.run(["systemctl", "is-active", "--quiet", u], capture_output=True, timeout=5).returncode
+            if rc == 0:
+                active.append(u)
+        scx_units = [u for u in ("scx.service", "scx_loader.service") if subprocess.run(["systemctl", "is-active", "--quiet", u], capture_output=True, timeout=5).returncode == 0]
+        ok = not (active and scx_units) and len(scx_units) <= 1
+        print(json.dumps({"ok": ok, "conflicting_active": active, "scx_units_active": scx_units}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: scheduler-exclusivity.json
+  - note: Mixed workstation systemd slices isolate agents, models, games, and studio workloads
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os, subprocess
+        slices = ("app-agents.slice", "app-models.slice", "app-games.slice", "app-studio.slice")
+        props = {}
+        for s in slices:
+            out = subprocess.check_output(["systemctl", "--user", "show", s, "-p", "CPUWeight,IOWeight,MemoryHigh,LoadState"], text=True, timeout=5)
+            kv = dict(line.split("=", 1) for line in out.strip().splitlines() if "=" in line)
+            props[s] = kv
+        acct = subprocess.check_output(["systemctl", "show", "user-.slice", "-p", "CPUAccounting,IOAccounting,MemoryAccounting"], text=True, timeout=5)
+        acct_kv = dict(line.split("=", 1) for line in acct.strip().splitlines() if "=" in line)
+        files_present = all(
+            os.path.isfile(os.path.join("/usr/lib/systemd/user", s))
+            or os.path.isfile(os.path.expanduser(f"~/.config/systemd/user/{s}"))
+            for s in slices
+        )
+        ok = files_present and all(v.get("LoadState") in ("loaded", "not-found") for v in props.values())
+        print(json.dumps({"ok": ok, "files_present": files_present, "accounting": acct_kv, "slices": props}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: workstation-slices.json
+budget: {wall_s: 90}
+artifacts: {screenshots: on-failure, logs: always}

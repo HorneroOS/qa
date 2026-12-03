@@ -1,0 +1,111 @@
+id: visual/personalities-and-reduced-motion
+purpose: >-
+  Verify Reduced Motion compliance and clean rendering across Light, Dark,
+  Cozy, Kawaii, Quiet, and Signal visual personalities (with Neo and Arcade
+  personality parity checked in the CLI layer): zero QML runtime errors,
+  valid theme mode & WCAG legibility contrast probes, and non-negative panel
+  geometry under motion_profile=reduced.
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-day
+  motion_profile: reduced
+  commands:
+    - "qs ipc call experience set everyday"
+    - "gsettings set org.gnome.desktop.interface enable-animations false"
+instruction: >-
+  Exercise Light and Dark modes alongside Cozy, Kawaii, Quiet, and Signal
+  personalities with Reduced Motion enabled, capturing screenshots and
+  checking signal tokens, contrast, and QML logs.
+steps:
+  - wait: {stable: 1.5, timeout: 10}
+  - note: Light mode + Cozy personality under Reduced Motion
+    probe:
+      run: "horneroctl --json appearance personality set cozy --yes | jq -er '.ok and .data.personality == \"cozy\"'"
+      equals: "true"
+  - wait: {stable: 0.6, timeout: 5}
+  - screenshot: light-cozy-reduced
+  - contrast_probe:
+      name: light-cozy-bar-contrast
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 3.0
+  - note: Dark mode + Kawaii personality
+    probe:
+      run: "horneroctl appearance theme set hornero-signal-night --yes && horneroctl --json appearance personality set kawaii --yes | jq -er '.ok and .data.personality == \"kawaii\"'"
+      equals: "true"
+      retry_s: 6
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: dark-kawaii-reduced
+  - contrast_probe:
+      name: dark-kawaii-bar-contrast
+      normalized: true
+      fg: {x: 0.014, y: 0.96}
+      bg: {x: 0.014, y: 0.50}
+      min_ratio: 3.0
+  - note: Quiet personality on Signal Alabaster (Light)
+    probe:
+      run: "horneroctl appearance theme set hornero-signal-alabaster --yes && horneroctl --json appearance personality set quiet --yes | jq -er '.ok and .data.personality == \"quiet\"'"
+      equals: "true"
+      retry_s: 6
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: light-quiet-reduced
+  - note: Signal personality on Signal Night (Dark)
+    probe:
+      run: "horneroctl appearance theme set hornero-signal-night --yes && horneroctl --json appearance personality set signal --yes | jq -er '.ok and .data.personality == \"signal\"'"
+      equals: "true"
+      retry_s: 6
+  - wait: {changed: true, stable: 0.8, timeout: 8}
+  - screenshot: dark-signal-reduced
+proof:
+  - note: Reduced motion system preference and shell motionProfile are active
+    probe:
+      run: "gsettings get org.gnome.desktop.interface enable-animations"
+      equals: "false"
+  - note: Signal IPC reports active dark mode and hornero-signal-night theme
+    probe:
+      run: "qs ipc call signal theme"
+      equals: "hornero-signal-night"
+      retry_s: 6
+  - note: Appearance personality CLI accepts all 6 personalities cleanly
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        personalities = ("cozy", "signal", "kawaii", "quiet", "neo", "arcade")
+        seen = []
+        for p in personalities:
+            raw = subprocess.check_output(["horneroctl", "--json", "appearance", "personality", "set", p, "--dry-run"], text=True, timeout=5)
+            doc = json.loads(raw)
+            assert doc["ok"] is True and doc["data"]["personality"] == p
+            seen.append(p)
+        print(json.dumps({"ok": len(seen) == 6, "personalities": seen}))
+        PY
+      contains: '"ok": true'
+      save: personalities-contract.json
+  - note: All bar and panel surfaces render with non-negative geometry
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        dump = json.loads(subprocess.check_output(["qs", "ipc", "call", "debug", "dump"], text=True, timeout=5))
+        bad = [p for p in dump.get("panels", []) if p.get("width", 0) < 0 or p.get("height", 0) < 0]
+        bars = json.loads(subprocess.check_output(["qs", "ipc", "call", "debug", "bars"], text=True, timeout=5))
+        print(json.dumps({"ok": not bad and len(bars) >= 1, "bars": len(bars), "negative_panels": bad}))
+        raise SystemExit(0 if (not bad and len(bars) >= 1) else 1)
+        PY
+      contains: '"ok": true'
+      save: personalities-geometry.json
+  - note: Zero QML runtime errors across Light, Dark, and personality switches
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [light-cozy-reduced, dark-kawaii-reduced, light-quiet-reduced, dark-signal-reduced]
+budget: {wall_s: 160, max_actions: 20}
+artifacts: {screenshots: always, logs: always}

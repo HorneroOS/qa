@@ -1,0 +1,117 @@
+id: perf/kernel-and-repo-contracts
+purpose: >-
+  Validate horneroctl multi-provider Kernel Manager and 3-level CachyOS
+  repository integration contracts (SPEC R2): official Arch kernels remain
+  first-class alongside CachyOS entries, SigLevel stays intact (never TrustAll
+  or Never), Level 1/2 plans preserve Arch userspace with full -Syu sync, and
+  removing the running kernel fails closed with kernel.remove_unsafe.
+instruction: >-
+  Inspect horneroctl kernel and repo JSON outputs and dry-run plans without
+  mutating the system.
+proof:
+  - note: horneroctl --json kernel list includes official Arch and upstream CachyOS providers with single default linux
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "list"], text=True, timeout=10))
+        assert res["ok"] is True
+        entries = json.loads(res["data"]["kernels"])
+        by_id = {e["id"]: e for e in entries}
+        for req in ("linux", "linux-lts", "linux-zen", "linux-hardened"):
+            assert by_id[req]["provider"] == "arch-official"
+        for req in ("linux-cachyos", "linux-cachyos-lts", "linux-cachyos-eac"):
+            assert by_id[req]["provider"] == "cachyos"
+        assert by_id["linux"]["is_default"] is True
+        assert by_id["linux-cachyos-eac"]["eac_signed"] is True
+        print(json.dumps({"ok": True, "count": len(entries)}))
+        PY
+      contains: '"ok": true'
+      save: kernel-list.json
+  - note: horneroctl --json kernel status exposes running pkgbase, bootloader, and recovery mode
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "status"], text=True, timeout=10))
+        data = res["data"]
+        ok = res["ok"] is True and bool(data.get("running_release")) and "bootloader" in data and "recovery_mode" in data
+        print(json.dumps({"ok": ok, "running_pkgbase": data.get("running_pkgbase"), "bootloader": data.get("bootloader")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: kernel-status.json
+  - note: horneroctl --json kernel recommend produces mode-aware non-mutating recommendations
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        g = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "recommend", "--mode", "gaming"], text=True, timeout=10))
+        c = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "recommend", "--mode", "competitive-gaming"], text=True, timeout=10))
+        ok = g["ok"] and c["ok"] and c["data"]["recommended_kernel"] == "linux-cachyos-eac" and c["data"]["eac_signed"] == "true"
+        print(json.dumps({"ok": ok, "gaming": g["data"]["recommended_kernel"], "competitive": c["data"]["recommended_kernel"]}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: kernel-recommend.json
+  - note: horneroctl --json kernel plan install linux-lts outputs full pacman -Syu transaction plan
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "plan", "install", "linux-lts"], text=True, timeout=10))
+        data = res["data"]
+        ok = res["ok"] and data.get("operation") == "install" and "-Syu" in data.get("command_line", "")
+        print(json.dumps({"ok": ok, "packages": data.get("packages")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: kernel-plan-install.json
+  - note: Safe removal refuses removing the currently running kernel with kernel.remove_unsafe
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        st = json.loads(subprocess.check_output(["horneroctl", "--json", "kernel", "status"], text=True, timeout=10))
+        running = st["data"].get("running_pkgbase") or "linux"
+        proc = subprocess.run(["horneroctl", "--json", "kernel", "plan", "remove", running], capture_output=True, text=True, timeout=10)
+        res = json.loads(proc.stdout)
+        ok = proc.returncode != 0 and res.get("ok") is False and res.get("data", {}).get("error_code") == "kernel.remove_unsafe"
+        print(json.dumps({"ok": ok, "running": running, "error_code": res.get("data", {}).get("error_code")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: kernel-remove-unsafe.json
+  - note: horneroctl --json repo status verifies intact SigLevel and pinned CachyOS key
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "repo", "status"], text=True, timeout=10))
+        data = res["data"]
+        detail = data.get("sig_level_detail", "").lower()
+        ok = res["ok"] and data.get("sig_level_valid") == "true" and "trustall" not in detail and "never" not in detail and data.get("signing_key_id") == "F3B607488DB35A47"
+        print(json.dumps({"ok": ok, "provider": data.get("provider"), "sig_level_detail": data.get("sig_level_detail")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: repo-status.json
+  - note: horneroctl --json repo plan level1 and level2 preserve Arch userspace and require full -Syu
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        for lvl in ("level1", "level2"):
+            res = json.loads(subprocess.check_output(["horneroctl", "--json", "repo", "plan", lvl], text=True, timeout=10))
+            data = res["data"]
+            assert res["ok"] is True
+            assert data["target"] == lvl
+            assert data["replaces_userspace"] == "false"
+            assert "Required" in data["sig_level"]
+            assert "pacman -Syu" in data["steps"]
+        print(json.dumps({"ok": True}))
+        PY
+      contains: '"ok": true'
+      save: repo-plan.json
+budget: {wall_s: 90}
+artifacts: {screenshots: on-failure, logs: always}

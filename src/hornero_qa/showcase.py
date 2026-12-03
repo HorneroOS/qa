@@ -82,14 +82,14 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         theme="hornero-signal-night",
         layout_preset="hornero-left",
         experience="everyday",
-        workspace_face="morph",
+        workspace_face="cozy",
         wallpaper="landscape/lakeside-cabin-pine-island.jpg",
         surface="dashboard",
         companion_visible=True,
         companion_line="Cozy + Signal ready — make yourself at home.",
         description=(
             "Warm lakeside calm with Cozy personality, rounded ceramic cards, "
-            "Hornero Left rail, Morph workspace face, and Javi companion."
+            "Hornero Left rail, Cozy workspace face, and Javi companion."
         ),
         recommended_extensions=("hornero-calendar", "hornero-weather", "hornero-quick-notes"),
         ws_from=1,
@@ -187,13 +187,13 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         theme="hornero-signal-night",
         layout_preset="cockpit-clear",
         experience="gaming",
-        workspace_face="cockpit",
+        workspace_face="pixel",
         wallpaper="buenos-aires-nocturno/buenos-aires-skyline-night.jpg",
         surface="gaming",
         companion_visible=False,
         companion_line="",
         description=(
-            "Retro-instrument Arcade desk with Cockpit Clear bars, Cockpit workspaces, "
+            "Retro-instrument Arcade desk with Cockpit Clear bars, Pixel workspaces, "
             "Gaming mode, and performance/HUD telemetry."
         ),
         recommended_extensions=("hornero-gaming-hud", "hornero-game-library", "hornero-bitin"),
