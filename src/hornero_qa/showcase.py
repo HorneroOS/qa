@@ -83,13 +83,13 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         layout_preset="hornero-left",
         experience="everyday",
         workspace_face="morph",
-        wallpaper="hornero-signal-night/signal-grid-night.png",
-        surface="desktop",
+        wallpaper="landscape/lakeside-cabin-pine-island.jpg",
+        surface="dashboard",
         companion_visible=True,
-        companion_line="Cozy + Signal ready — workspace morph active.",
+        companion_line="Cozy + Signal ready — make yourself at home.",
         description=(
-            "Warm ceramic/graphite balance with Cozy personality, Hornero Left rail, "
-            "Morph workspace face, and Javi companion."
+            "Warm lakeside calm with Cozy personality, rounded ceramic cards, "
+            "Hornero Left rail, Morph workspace face, and Javi companion."
         ),
         recommended_extensions=("hornero-calendar", "hornero-weather", "hornero-quick-notes"),
         ws_from=1,
@@ -104,12 +104,12 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         experience="everyday",
         workspace_face="morph",
         wallpaper="catppuccin-latte/cherry-blossom-blue-sky.jpg",
-        surface="desktop",
+        surface="kawaii",
         companion_visible=True,
-        companion_line="Jacaranda bloom — warm chips & bottom dock.",
+        companion_line="Jacaranda bloom — soft rounded cards & bottom dock.",
         description=(
             "Playful Jacaranda ceramic warmth with Kawaii personality, Bottom Dock, "
-            "Morph workspaces, and companion."
+            "plush rounded widgets, Morph workspaces, and companion."
         ),
         recommended_extensions=("hornero-capi", "hornero-emoji", "hornero-now-playing"),
         ws_from=1,
@@ -123,13 +123,13 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         layout_preset="cockpit",
         experience="signal",
         workspace_face="plate",
-        wallpaper="hornero-signal-night/signal-grid-night.png",
+        wallpaper="patagonia/glacier-lake-sunset-range.jpg",
         surface="dashboard",
         companion_visible=False,
         companion_line="",
         description=(
-            "Precision instrument workspace with Signal personality, Cockpit dual bar, "
-            "Plate workspaces, and live Signal scopes."
+            "Precision instrument workspace over Patagonia dusk with Signal personality, "
+            "Cockpit dual bar, Plate workspaces, and live Signal scopes."
         ),
         recommended_extensions=("hornero-system-insight", "hornero-network-scope", "hornero-git-board"),
         ws_from=1,
@@ -139,17 +139,17 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         id="professional-light",
         name="Professional Light",
         personality="quiet",
-        theme="hornero-signal-day",
+        theme="hornero-signal-alabaster",
         layout_preset="hornero-left",
         experience="focus",
         workspace_face="minimal",
-        wallpaper="hornero-signal-day/signal-grid-day.png",
-        surface="desktop",
+        wallpaper="photo-nature/peaks-above-cloud-sea.jpg",
+        surface="dashboard",
         companion_visible=False,
         companion_line="",
         description=(
-            "Clean White Ceramic editorial workspace with Quiet personality, Focus mode, "
-            "and Minimal workspace face."
+            "Crisp Signal Alabaster editorial workspace with Quiet personality, Focus mode, "
+            "hairline meters, and Minimal workspace face."
         ),
         recommended_extensions=("hornero-agenda", "hornero-pomodoro", "hornero-world-clock"),
         ws_from=1,
@@ -163,13 +163,13 @@ SHOWCASE_COMPOSITIONS: tuple[ShowcaseComposition, ...] = (
         layout_preset="cockpit",
         experience="studio",
         workspace_face="trace",
-        wallpaper="hornero-signal-night/signal-grid-night.png",
+        wallpaper="fin-del-mundo/beagle-channel-ship-dusk.jpg",
         surface="studio",
         companion_visible=False,
         companion_line="",
         description=(
             "Audio and creative production desk with Signal precision, Cockpit dual bars, "
-            "Trace workspaces, and media/EQ surfaces."
+            "Trace workspaces, and real-time audio/DSP meters."
         ),
         recommended_extensions=(
             "hornero-studio-audio",
@@ -566,7 +566,7 @@ def _wrap_systemd_scope(cmd: list[str], child_env: dict[str, str]) -> tuple[list
             "-p",
             "CPUQuota=60%",
             "-p",
-            "TasksMax=64",
+            "TasksMax=192",
             "-p",
             "IOWeight=20",
         ]
@@ -774,9 +774,12 @@ ShellRoot {
 
             AtmosphereTexture {}
 
-            // Desktop Clock for desktop compositions (Cozy, Kawaii, Professional Light).
+            // Desktop Clock for Kawaii composition (plush rounded clock on sakura wallpaper).
             Loader {
-                active: root.surfaceMode === "desktop" && Config.background.desktopClock.enabled
+                active: (
+                    (root.surfaceMode === "desktop" || root.surfaceMode === "kawaii")
+                    && Config.background.desktopClock.enabled
+                )
                 anchors.top: parent.top
                 anchors.right: Config.bar.positionFor("") === "left" ? parent.right : undefined
                 anchors.left: Config.bar.positionFor("") !== "left" ? parent.left : undefined
@@ -789,138 +792,22 @@ ShellRoot {
                 }
             }
 
-            // Cozy / Kawaii composition cards + personality chip strip on desktop.
-            Item {
-                visible: root.surfaceMode === "desktop"
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                anchors.leftMargin: Config.bar.positionFor("") === "left" ? 104 : 64
-                anchors.bottomMargin: Config.bar.positionFor("") === "bottom" ? 96 : 56
-                width: 470
-                height: cozyCol.implicitHeight + 32
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Qt.alpha(Signal.palette.panel, 0.94)
-                    radius: Appearance.personality.effectiveRounding.large
-                    border.width: VisualTokens.borderWidth
-                    border.color: VisualTokens.borderColor
-
-                    AtmosphereLayer {
-                        lampOrigin: "topLeft"
-                        cornerRadius: parent.radius
-                    }
-                }
-
-                ColumnLayout {
-                    id: cozyCol
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 10
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Rectangle {
-                            radius: Appearance.personality.effectiveRounding.small
-                            color: Signal.palette.signalWell
-                            border.width: 1
-                            border.color: Signal.palette.signal
-                            implicitWidth: badgeTxt.implicitWidth + 16
-                            implicitHeight: badgeTxt.implicitHeight + 8
-
-                            Text {
-                                id: badgeTxt
-                                anchors.centerIn: parent
-                                text: "SHELL 2.0.0 · " + Appearance.personality.id.toUpperCase()
-                                color: Signal.palette.onSignalWell
-                                font.family: Appearance.font.family.mono
-                                font.pixelSize: 11
-                                font.bold: true
-                            }
-                        }
-
-                        Rectangle {
-                            radius: Appearance.personality.effectiveRounding.small
-                            color: Signal.palette.cueWell
-                            implicitWidth: faceTxt.implicitWidth + 14
-                            implicitHeight: faceTxt.implicitHeight + 8
-
-                            Text {
-                                id: faceTxt
-                                anchors.centerIn: parent
-                                text: "face:" + Config.bar.workspaces.face + " · " + Experience.mode
-                                color: Signal.palette.onCueWell
-                                font.family: Appearance.font.family.mono
-                                font.pixelSize: 11
-                            }
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.compTitle
-                        color: Signal.palette.ink
-                        font.family: Appearance.font.family.sans
-                        font.pixelSize: 22
-                        font.bold: true
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.compDesc
-                        color: Signal.palette.inkMuted
-                        font.family: Appearance.font.family.sans
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Repeater {
-                            model: root.extSummary ? root.extSummary.split(",") : []
-                            delegate: Rectangle {
-                                required property string modelData
-                                radius: (
-                                    Appearance.personality.chipStyle === "kawaii"
-                                    ? 14
-                                    : Appearance.personality.effectiveRounding.small
-                                )
-                                color: Signal.palette.raised
-                                border.width: 1
-                                border.color: Signal.palette.rule
-                                implicitWidth: chipLabel.implicitWidth + 14
-                                implicitHeight: chipLabel.implicitHeight + 8
-                                Text {
-                                    id: chipLabel
-                                    anchors.centerIn: parent
-                                    text: modelData
-                                    color: Signal.palette.ink
-                                    font.family: Appearance.font.family.mono
-                                    font.pixelSize: 11
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Signal Night: real Dash instrument panel centered inside bars.
+            // Real Dash instrument panel for Cozy, Kawaii, Signal Night & Professional Light
+            // (zero synthetic debug banners — genuine Visual Personalities chrome).
             Loader {
-                active: root.surfaceMode === "dashboard"
+                active: root.surfaceMode === "dashboard" || root.surfaceMode === "kawaii"
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: root.surfaceMode === "kawaii" ? 48 : 0
                 sourceComponent: Item {
                     width: dashComp.implicitWidth + 32
                     height: dashComp.implicitHeight + 32
 
                     Rectangle {
                         anchors.fill: parent
-                        color: Qt.alpha(Signal.palette.base, 0.95)
-                        radius: Appearance.personality.effectiveRounding.normal
+                        color: Qt.alpha(Signal.palette.base, 0.94)
+                        radius: VisualTokens.surfaceRadius
                         border.width: VisualTokens.borderWidth
-                        border.color: VisualTokens.borderColor
+                        border.color: VisualTokens.softBorderColor
 
                         AtmosphereLayer {
                             lampOrigin: "topRight"
@@ -938,7 +825,7 @@ ShellRoot {
                 }
             }
 
-            // Studio: Signal Media & Audio/Wave surfaces + Studio card.
+            // Studio: real Performance + Signal audio wave/DSP surfaces cleanly framed.
             Loader {
                 active: root.surfaceMode === "studio"
                 anchors.centerIn: parent
@@ -947,33 +834,33 @@ ShellRoot {
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: mediaComp.implicitWidth + 32
-                        height: mediaComp.implicitHeight + 32
-                        color: Qt.alpha(Signal.palette.base, 0.95)
-                        radius: Appearance.personality.effectiveRounding.normal
+                        width: Math.min(1180, studioPerf.implicitWidth + 32)
+                        height: Math.min(620, studioPerf.implicitHeight + 32)
+                        color: Qt.alpha(Signal.palette.base, 0.94)
+                        radius: VisualTokens.surfaceRadius
                         border.width: VisualTokens.borderWidth
-                        border.color: VisualTokens.borderColor
+                        border.color: VisualTokens.softBorderColor
 
                         AtmosphereLayer {
                             lampOrigin: "topRight"
                             cornerRadius: parent.radius
                         }
 
-                        Media {
-                            id: mediaComp
-                            anchors.centerIn: parent
-                            visibilities: dashVis
+                        Performance {
+                            id: studioPerf
+                            anchors.fill: parent
+                            anchors.margins: 16
                         }
                     }
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: 968 + 32
-                        height: 176
+                        width: 1180
+                        height: 168
                         color: Qt.alpha(Signal.palette.panel, 0.95)
-                        radius: Appearance.personality.effectiveRounding.normal
+                        radius: VisualTokens.cardRadius
                         border.width: VisualTokens.borderWidth
-                        border.color: VisualTokens.borderColor
+                        border.color: VisualTokens.softBorderColor
 
                         RowLayout {
                             anchors.fill: parent
@@ -984,26 +871,18 @@ ShellRoot {
                                 Layout.preferredWidth: 320
                                 spacing: 6
                                 Text {
-                                    text: "STUDIO · PIPEWIRE QUANTUM 128 · 48 KHZ"
+                                    text: "STUDIO · PIPEWIRE · 48 KHZ"
                                     color: Signal.palette.signal
                                     font.family: Appearance.font.family.mono
                                     font.pixelSize: 11
                                     font.bold: true
                                 }
                                 Text {
-                                    text: root.compTitle
+                                    text: "Signal Audio & DSP Chain"
                                     color: Signal.palette.ink
                                     font.family: Appearance.font.family.sans
                                     font.pixelSize: 18
                                     font.bold: true
-                                }
-                                Text {
-                                    text: root.extSummary.split(",").join(" · ")
-                                    color: Signal.palette.inkMuted
-                                    font.family: Appearance.font.family.mono
-                                    font.pixelSize: 11
-                                    wrapMode: Text.WordWrap
-                                    Layout.fillWidth: true
                                 }
                                 SignalSeekBar {
                                     Layout.fillWidth: true
@@ -1045,18 +924,18 @@ ShellRoot {
                 }
             }
 
-            // Gaming: Arcade HUD + Performance telemetry over Cockpit Clear.
+            // Gaming: Arcade Workstation Insights over Cockpit Clear (no synthetic banner).
             Loader {
                 active: root.surfaceMode === "gaming"
                 anchors.centerIn: parent
                 sourceComponent: Item {
                     width: Math.min(1260, perfComp.implicitWidth + 32)
-                    height: Math.min(920, perfComp.implicitHeight + 96)
+                    height: Math.min(860, perfComp.implicitHeight + 32)
 
                     Rectangle {
                         anchors.fill: parent
                         color: Qt.alpha(Signal.palette.base, 0.92)
-                        radius: Appearance.personality.effectiveRounding.normal
+                        radius: VisualTokens.surfaceRadius
                         border.width: VisualTokens.borderWidth
                         border.color: Signal.palette.signal
 
@@ -1066,46 +945,10 @@ ShellRoot {
                         }
                     }
 
-                    ColumnLayout {
+                    Performance {
+                        id: perfComp
                         anchors.fill: parent
                         anchors.margins: 16
-                        spacing: 12
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-
-                            Rectangle {
-                                radius: Appearance.personality.effectiveRounding.small
-                                color: Signal.palette.signalWell
-                                border.width: 1
-                                border.color: Signal.palette.signal
-                                implicitWidth: gTag.implicitWidth + 16
-                                implicitHeight: gTag.implicitHeight + 8
-                                Text {
-                                    id: gTag
-                                    anchors.centerIn: parent
-                                    text: "GAMING MODE · ARCADE · 120 FPS TARGET"
-                                    color: Signal.palette.onSignalWell
-                                    font.family: Appearance.font.family.mono
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                }
-                            }
-
-                            Text {
-                                text: root.extSummary.split(",").join(" · ")
-                                color: Signal.palette.inkMuted
-                                font.family: Appearance.font.family.mono
-                                font.pixelSize: 12
-                            }
-                        }
-
-                        Performance {
-                            id: perfComp
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                        }
                     }
                 }
             }

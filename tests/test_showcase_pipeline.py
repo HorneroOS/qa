@@ -100,7 +100,7 @@ def test_six_required_compositions_defined() -> None:
     assert COMPOSITION_MAP["kawaii-desktop"].theme == "jacaranda"
     assert COMPOSITION_MAP["signal-night"].workspace_face == "plate"
     assert COMPOSITION_MAP["professional-light"].personality == "quiet"
-    assert COMPOSITION_MAP["professional-light"].theme == "hornero-signal-day"
+    assert COMPOSITION_MAP["professional-light"].theme == "hornero-signal-alabaster"
     assert COMPOSITION_MAP["studio"].experience == "studio"
     assert COMPOSITION_MAP["studio"].workspace_face == "trace"
     assert COMPOSITION_MAP["gaming"].personality == "arcade"
