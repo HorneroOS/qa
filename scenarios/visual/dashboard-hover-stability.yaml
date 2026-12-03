@@ -1,0 +1,124 @@
+id: visual/dashboard-hover-stability
+purpose: >-
+  Eliminate dashboard hover flickering/oscillation across repeated hover-in and
+  hover-out cycles and pointer sweeps over child tabs, cards, and controls
+  (SPEC R1.1): HoverHandler tracking inside Interactions must keep the
+  dashboard open without oscillation while gliding across child MouseAreas,
+  Toasts must never report negative height, Hyprland must report zero config
+  errors, and QuickShell must emit zero QML or incubation errors.
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-night
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Hover into the top dashboard edge, sweep the pointer across dashboard tabs,
+  cards, and controls across repeated hover-in/hover-out cycles, and verify
+  zero hover oscillation, zero negative toast height, and zero QML errors.
+steps:
+  - wait: {stable: 1.5, timeout: 10}
+  - hover: {away: true}
+  - wait: {stable: 0.6, timeout: 5}
+  - note: Cycle 1 hover-in at top-edge dashboard trigger
+    pointer: {x: 0.50, y: 0.002, glide: 8}
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+      retry_s: 4
+  - screenshot: dashboard-hover-open
+  - note: Sweep across dashboard tab bar and interior cards/controls (child MouseAreas must not steal hover)
+    pointer: {x: 0.35, y: 0.06, glide: 8}
+  - wait: {stable: 0.4, timeout: 4}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+  - pointer: {x: 0.55, y: 0.06, click: left, glide: 6}
+  - wait: {stable: 0.5, timeout: 5}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+  - pointer: {x: 0.65, y: 0.22, glide: 8}
+  - wait: {stable: 0.5, timeout: 5}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+  - screenshot: dashboard-hover-tab-sweep
+  - note: Cycle 1 hover-out away from top panel
+    hover: {away: true}
+  - wait: {changed: true, stable: 0.5, timeout: 6}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "false"
+      retry_s: 4
+  - note: Cycle 2 hover-in and card dwell
+    pointer: {x: 0.50, y: 0.002, glide: 8}
+  - wait: {changed: true, stable: 0.4, timeout: 6}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+      retry_s: 4
+  - pointer: {x: 0.45, y: 0.18, glide: 6}
+  - wait: {stable: 0.6, timeout: 5}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "true"
+  - note: Cycle 2 hover-out settles closed without reopening
+    hover: {away: true}
+  - wait: {changed: true, stable: 0.6, timeout: 6}
+  - probe:
+      run: "qs ipc call drawers state dashboard"
+      equals: "false"
+      retry_s: 4
+proof:
+  - note: Continuous dashboard hover-stay sampling over IPC shows zero True->False->True oscillation
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess, time
+        def state():
+            return subprocess.check_output(["qs", "ipc", "call", "drawers", "state", "dashboard"], text=True, timeout=5).strip() == "true"
+        subprocess.check_output(["qs", "ipc", "call", "drawers", "dashboardTab", "dash"], text=True, timeout=5)
+        samples = []
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            samples.append(state())
+            time.sleep(0.05)
+        oscillations = [i for i in range(2, len(samples)) if samples[i - 2] and not samples[i - 1] and samples[i]]
+        subprocess.check_output(["qs", "ipc", "call", "drawers", "toggle", "dashboard"], text=True, timeout=5)
+        payload = {"ok": bool(samples) and all(samples) and not oscillations, "samples": len(samples), "oscillations": oscillations}
+        print(json.dumps(payload))
+        raise SystemExit(0 if payload["ok"] else 1)
+        PY
+      contains: '"ok": true'
+      save: dashboard-hover-oscillation.json
+  - note: Empty Toasts and all debug dump panels have non-negative width and height
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        dump = json.loads(subprocess.check_output(["qs", "ipc", "call", "debug", "dump"], text=True, timeout=5))
+        panels = dump.get("panels", [])
+        bad = [p for p in panels if p.get("width", 0) < 0 or p.get("height", 0) < 0]
+        print(json.dumps({"ok": not bad, "panel_count": len(panels), "negative_panels": bad}))
+        raise SystemExit(0 if not bad else 1)
+        PY
+      contains: '"ok": true'
+      save: dashboard-panels-dump.json
+  - note: Hyprland configuration reports zero errors
+    probe:
+      run: "hyprctl configerrors | grep -cve '^[[:space:]]*$' || true"
+      equals: "0"
+  - note: Zero QML runtime, binding, or mid-incubation teardown errors
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error|QQmlContext|QQmlComponent|Object or context destroyed during incubation' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [dashboard-hover-open, dashboard-hover-tab-sweep]
+budget: {wall_s: 150, max_actions: 25}
+artifacts: {screenshots: always, logs: always}

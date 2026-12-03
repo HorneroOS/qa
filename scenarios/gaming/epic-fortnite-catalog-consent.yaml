@@ -1,0 +1,68 @@
+id: gaming/epic-fortnite-catalog-consent
+purpose: >-
+  Validate official Epic Games Launcher and launcher-managed Fortnite catalog
+  discovery and proprietary consent contracts (SPEC R5): explicit proprietary
+  consent, Epic account requirement, zero auth bypass, zero invented deep
+  links, zero forced Proton override, and explicit opt-in selection only.
+instruction: >-
+  Inspect installed Hornero apps catalog metadata and run dry-run opt-in
+  gaming selection checks without installing software or bypassing Epic auth.
+proof:
+  - note: apps.v1.json registers epic-games-launcher and launcher-managed fortnite with proprietary consent and zero auth bypass
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os
+        candidates = ("/usr/share/hornero/catalog/apps.v1.json", "/etc/xdg/hornero/catalog/apps.v1.json")
+        path = next((p for p in candidates if os.path.isfile(p)), "")
+        assert path, f"catalog apps.v1.json not found in {candidates}"
+        doc = json.loads(open(path, encoding="utf-8").read())
+        by_id = {a["id"]: a for a in doc["apps"]}
+        for app_id in ("epic-games-launcher", "fortnite"):
+            app = by_id[app_id]
+            assert app["is_open_source"] is False
+            assert app["requires_account"] is True
+            assert app["recommended_source"] == "guided"
+            assert app["proprietary_consent"]["required"] is True
+            assert app["proprietary_consent"]["terms_url"].startswith("https://")
+            assert app["homepage"].startswith("https://")
+            assert app["support_url"].startswith("https://")
+            blob = json.dumps(app).lower()
+            assert "epic://" not in blob and "com.epicgames.launcher://" not in blob
+        fn = by_id["fortnite"]
+        assert fn["launcher_managed"] is True
+        assert fn["requires_launcher"] == "epic-games-launcher"
+        assert fn["anti_cheat"]["provider"] == "Easy Anti-Cheat"
+        assert fn["anti_cheat"]["linux_support"] == "proton-eac-v2"
+        assert fn["anti_cheat"]["requires_secure_boot"] is True
+        assert fn["anti_cheat"]["requires_signed_kernel"] is True
+        print(json.dumps({"ok": True, "catalog": path}))
+        PY
+      contains: '"ok": true'
+      save: epic-fortnite-catalog.json
+  - note: horneroctl --json gaming selection set --dry-run accepts explicit opt-in without mutating or installing
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output([
+            "horneroctl", "--json", "gaming", "selection", "set",
+            "--specialization", "multi-launcher",
+            "--application", "epic-games-launcher",
+            "--application", "fortnite",
+            "--dry-run",
+        ], text=True, timeout=10))
+        data = res["data"]
+        ok = (
+            res["ok"] is True
+            and data.get("package_apply") == "not-executed"
+            and "epic-games-launcher" in data.get("applications", "")
+            and "fortnite" in data.get("applications", "")
+        )
+        print(json.dumps({"ok": ok, "data": data}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: epic-fortnite-selection-dry-run.json
+budget: {wall_s: 60}
+artifacts: {screenshots: on-failure, logs: always}

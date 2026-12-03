@@ -1,0 +1,96 @@
+id: gaming/eac-secureboot-readiness
+purpose: >-
+  Validate read-only Secure Boot/TPM 2.0/EAC Linux v2 diagnostics and plans
+  (SPEC R4 & R5): horneroctl security status|eac-check|plan, boot eac-plan
+  --dry-run (isolated EFI entry, no GRUB chainload, preserves Microsoft/OEM/
+  Windows/BOOTX64), fail-closed sbctl no-resign verification, and gaming doctor
+  honestly distinguishing local readiness from upstream Epic/EAC acceptance.
+instruction: >-
+  Run read-only security, boot, sbctl, and gaming doctor diagnostics without
+  modifying firmware, TPM, or bootloader state.
+proof:
+  - note: horneroctl --json security status classifies state honestly without sbctl EAC violation
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "security", "status"], text=True, timeout=10))
+        data = res["data"]
+        allowed = {"ready", "unsupported", "firmware-action", "reboot-required", "unverified"}
+        ok = res["ok"] and data.get("status") in allowed and data.get("sbctl_violation") == "false"
+        print(json.dumps({"ok": ok, "status": data.get("status"), "sbctl_violation": data.get("sbctl_violation")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: security-status.json
+  - note: horneroctl --json security eac-check passes when no EAC artifact is in sbctl auto-sign DB
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        res = json.loads(subprocess.check_output(["horneroctl", "--json", "security", "eac-check"], text=True, timeout=10))
+        ok = res["ok"] is True and res["data"].get("sbctl_violation") == "false"
+        print(json.dumps({"ok": ok, "status": res["data"].get("status")}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: security-eac-check.json
+  - note: horneroctl --json boot eac-plan --dry-run isolates EAC EFI binary without GRUB chainload or BIOS overreach
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        proc = subprocess.run(["horneroctl", "--json", "boot", "eac-plan", "--dry-run"], capture_output=True, text=True, timeout=10)
+        res = json.loads(proc.stdout)
+        data = res.get("data", {})
+        if res.get("ok"):
+            ok = (
+                data.get("isolated_efi") == "/boot/EFI/hornero-eac/systemd-bootx64.efi"
+                and data.get("chainload_grub") == "false"
+                and data.get("preserves_bootx64") == "true"
+            )
+        else:
+            ok = data.get("error_code") == "boot.bios_unsupported"
+        print(json.dumps({"ok": ok, "data": data}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: boot-eac-plan.json
+  - note: Upstream EAC artifacts are never registered in sbctl auto-sign database
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, os
+        db = "/usr/share/secureboot/files.db"
+        raw = open(db, encoding="utf-8").read() if os.path.isfile(db) else ""
+        low = raw.lower()
+        forbidden = ("cachyos-eac", "systemd-boot-cachyos-signed", "hornero-eac")
+        hits = [m for m in forbidden if m in low]
+        print(json.dumps({"ok": not hits, "db_present": os.path.isfile(db), "violations": hits}))
+        raise SystemExit(0 if not hits else 1)
+        PY
+      contains: '"ok": true'
+      save: sbctl-no-resign.json
+  - note: horneroctl --json gaming doctor exposes competitive EAC checks and separates local readiness from upstream Epic acceptance
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, subprocess
+        proc = subprocess.run(["horneroctl", "--json", "gaming", "doctor"], capture_output=True, text=True, timeout=10)
+        res = json.loads(proc.stdout)
+        data = res["data"]
+        req = {"scx-scheduler", "secure-boot", "tpm2", "luks-pcr7-recovery", "eac-kernel-signature", "upstream-eac-acceptance"}
+        forbidden = {"compatible", "compatibility", "fps", "performance", "qualified", "supported_games"}
+        ok = (
+            req <= set(data.keys())
+            and {k.lower() for k in data.keys()}.isdisjoint(forbidden)
+            and data.get("upstream-eac-acceptance") in ("warn", "fail")
+            and "qualified" not in res.get("message", "").lower()
+        )
+        print(json.dumps({"ok": ok, "competitive_checks": {k: data[k] for k in sorted(req)}}))
+        raise SystemExit(0 if ok else 1)
+        PY
+      contains: '"ok": true'
+      save: gaming-doctor-eac.json
+budget: {wall_s: 60}
+artifacts: {screenshots: on-failure, logs: always}

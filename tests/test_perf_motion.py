@@ -249,6 +249,8 @@ def test_analyze_video_extracts_and_analyzes_frames(tmp_path: Path, monkeypatch:
             str(video),
             "-vf",
             "fps=15.0",
+            "-threads",
+            "2",
             str(work_dir / "frame-%04d.png"),
         ]
     ]

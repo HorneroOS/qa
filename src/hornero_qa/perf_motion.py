@@ -282,6 +282,8 @@ def analyze_video(video_path: Path, fps: float = 15.0, work_dir: Path | None = N
             str(video_path),
             "-vf",
             f"fps={fps}",
+            "-threads",
+            "2",
             str(pattern),
         ]
         try:

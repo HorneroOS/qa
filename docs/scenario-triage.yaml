@@ -980,3 +980,27 @@ scenarios:
     decision: fix
     rationale: "Experimental labwc baseline acceptance (NOT RUN in tracked KVM bundle yet): verifies honest workspace unavailability (Quickshell 0.3.2 lacks ext-workspace-v1 per shell#780), shared Shell bars/launcher/lock/theme, and wlr ScreenCast portal (config#207, shell#778, shell#780). No PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: build a labwc ready image and execute in an approved KVM window."
+  visual/dashboard-hover-stability:
+    decision: fix
+    rationale: "Dashboard hover flicker/oscillation acceptance (NOT RUN in tracked KVM bundle yet): verifies zero hover oscillation across repeated hover-in/hover-out cycles and tab/card sweeps, non-negative Toast height, empty hyprctl configerrors, and zero QML/incubation errors. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  visual/personalities-and-reduced-motion:
+    decision: fix
+    rationale: "Visual personalities and Reduced Motion acceptance (NOT RUN in tracked KVM bundle yet): verifies Reduced Motion compliance alongside Light, Dark, Cozy, Kawaii, Quiet, and Signal visual personalities. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  perf/kernel-and-repo-contracts:
+    decision: fix
+    rationale: "Kernel provider and 3-level CachyOS repo integration acceptance (NOT RUN in tracked KVM bundle yet): verifies horneroctl --json kernel list|status|recommend|plan, kernel.remove_unsafe refusal, and horneroctl --json repo status|plan SigLevel/full-sync invariants. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  perf/scx-and-workstation-slices:
+    decision: fix
+    rationale: "SCX scheduler, EEVDF fallback, and mixed workstation slice acceptance (NOT RUN in tracked KVM bundle yet): verifies horneroctl --json perf list|status|scheduler|set --dry-run, single-scheduler exclusivity, and app-{agents,models,games,studio}.slice isolation. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  gaming/eac-secureboot-readiness:
+    decision: fix
+    rationale: "Secure Boot, TPM 2.0, EAC Linux v2, and gaming doctor acceptance (NOT RUN in tracked KVM bundle yet): verifies horneroctl --json security status|eac-check, boot eac-plan --dry-run, fail-closed sbctl no-resign verification, and local vs upstream Epic/EAC acceptance honesty. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  gaming/epic-fortnite-catalog-consent:
+    decision: fix
+    rationale: "Epic Games Launcher and Fortnite catalog/consent acceptance (NOT RUN in tracked KVM bundle yet): verifies apps.v1.json proprietary consent, launcher-managed metadata, zero auth bypass/deep links, and horneroctl gaming selection dry-run. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."

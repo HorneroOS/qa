@@ -95,6 +95,7 @@ def test_six_required_compositions_defined() -> None:
         "gaming",
     ]
     assert COMPOSITION_MAP["cozy-desktop"].personality == "cozy"
+    assert COMPOSITION_MAP["cozy-desktop"].workspace_face == "cozy"
     assert COMPOSITION_MAP["cozy-desktop"].companion_visible is True
     assert COMPOSITION_MAP["kawaii-desktop"].personality == "kawaii"
     assert COMPOSITION_MAP["kawaii-desktop"].theme == "jacaranda"
@@ -105,7 +106,7 @@ def test_six_required_compositions_defined() -> None:
     assert COMPOSITION_MAP["studio"].workspace_face == "trace"
     assert COMPOSITION_MAP["gaming"].personality == "arcade"
     assert COMPOSITION_MAP["gaming"].experience == "gaming"
-    assert COMPOSITION_MAP["gaming"].workspace_face == "cockpit"
+    assert COMPOSITION_MAP["gaming"].workspace_face == "pixel"
     assert COMPOSITION_MAP["gaming"].wallpaper == "buenos-aires-nocturno/buenos-aires-skyline-night.jpg"
 
 
