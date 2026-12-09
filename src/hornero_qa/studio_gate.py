@@ -15,14 +15,18 @@ import yaml
 from PIL import Image
 from yaml.constructor import ConstructorError
 
+from hornero_qa.evidence import (
+    ARTIFACT_DIGESTS_SCHEMA as ARTIFACT_DIGESTS_SCHEMA,
+)
+from hornero_qa.evidence import (
+    EvidenceStorageError,
+    load_artifact_digests,
+)
 from hornero_qa.scenario import ScenarioError
 from hornero_qa.scenario import parse as parse_scenario
 
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "studio_acceptance.schema.json"
 RUN_SCHEMA = "hornero.qa.run/1"
-ARTIFACT_DIGESTS_SCHEMA = "hornero.qa.artifact-digests/1"
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_REMOTE_URL_PREFIXES = ("https://", "s3://", "r2://")
 REQUIRED_BUNDLE_FILES = ("run.json", "result.json", "scenario.yaml", "actions.jsonl", "assertions.json")
 RUN_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
 REVIEW_URL = re.compile(r"^https://github\.com/HorneroOS/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*$")
@@ -44,38 +48,11 @@ class StudioGateError(ValueError):
     """Invalid Studio evidence index or unsafe bundle reference."""
 
 
-def _load_artifact_digests(root: Path) -> dict[str, dict[str, str]] | None:
-    manifest = root / "artifact_digests.json"
-    if manifest.is_symlink():
-        raise StudioGateError("artifact_digests.json must not be a symlink")
-    if not manifest.is_file():
-        return None
-    data = _read_object(manifest)
-    if data.get("schema") != ARTIFACT_DIGESTS_SCHEMA:
-        raise StudioGateError(f"unsupported artifact_digests schema {data.get('schema')!r}")
-    artifacts = data.get("artifacts")
-    if not isinstance(artifacts, dict) or not artifacts:
-        raise StudioGateError("artifact_digests.json must contain a non-empty artifacts object")
-    validated: dict[str, dict[str, str]] = {}
-    for rel_path, item in artifacts.items():
-        if (
-            not isinstance(rel_path, str)
-            or not rel_path
-            or rel_path.startswith("/")
-            or ".." in Path(rel_path).parts
-            or not isinstance(item, dict)
-        ):
-            raise StudioGateError(f"invalid artifact_digests entry {rel_path!r}")
-        sha256 = item.get("sha256")
-        url = item.get("url")
-        if not isinstance(sha256, str) or not _SHA256_RE.fullmatch(sha256):
-            raise StudioGateError(f"artifact_digests entry {rel_path!r} has invalid sha256")
-        if not isinstance(url, str) or not url.startswith(_REMOTE_URL_PREFIXES):
-            raise StudioGateError(
-                f"artifact_digests entry {rel_path!r} url must use https://, s3://, or r2://"
-            )
-        validated[rel_path] = {"sha256": sha256, "url": url}
-    return validated
+def _load_artifact_digests(root: Path) -> dict[str, dict[str, Any]] | None:
+    try:
+        return load_artifact_digests(root, allow_empty=False)
+    except EvidenceStorageError as exc:
+        raise StudioGateError(str(exc)) from exc
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):

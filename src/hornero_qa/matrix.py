@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
-import re
 import subprocess
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -14,6 +12,14 @@ from typing import Any
 
 import yaml
 
+from hornero_qa.evidence import (
+    ARTIFACT_DIGESTS_SCHEMA as ARTIFACT_DIGESTS_SCHEMA,
+)
+from hornero_qa.evidence import (
+    EvidenceStorageError,
+    load_artifact_digests,
+    sha256_file,
+)
 from hornero_qa.scenario import Scenario, ScenarioError, discover, load
 
 TRIAGE_PATH = Path("docs/scenario-triage.yaml")
@@ -22,9 +28,6 @@ EVIDENCE_ROOTS = (Path("docs/evidence"), Path(".github/evidence"))
 SCREENSHOT_SCHEMA = "hornero.qa.screenshot/1"
 APPEARANCE_SCHEMA = "hornero.appearance-evidence/1"
 RUN_SCHEMA = "hornero.qa.run/1"
-ARTIFACT_DIGESTS_SCHEMA = "hornero.qa.artifact-digests/1"
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_REMOTE_URL_PREFIXES = ("https://", "s3://", "r2://")
 
 
 class MatrixError(ValueError):
@@ -78,11 +81,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as evidence:
-        for chunk in iter(lambda: evidence.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return sha256_file(path)
 
 
 def _link(repo_root: Path, path: Path, label: str) -> str:
@@ -230,34 +229,14 @@ def _collect_sidecars(
 
 def _load_artifact_digests(
     root: Path, repo_root: Path, tracked_files: set[str]
-) -> dict[str, dict[str, str]] | None:
+) -> dict[str, dict[str, Any]] | None:
     manifest = root / "artifact_digests.json"
     if not manifest.is_file() or manifest.relative_to(repo_root).as_posix() not in tracked_files:
         return None
-    data = _read_json(manifest)
-    if data.get("schema") != ARTIFACT_DIGESTS_SCHEMA:
-        raise MatrixError(f"{manifest}: unsupported artifact_digests schema {data.get('schema')!r}")
-    artifacts = data.get("artifacts")
-    if not isinstance(artifacts, dict):
-        raise MatrixError(f"{manifest}: artifacts must be a JSON object")
-    validated: dict[str, dict[str, str]] = {}
-    for rel_path, entry in artifacts.items():
-        if (
-            not isinstance(rel_path, str)
-            or not rel_path
-            or rel_path.startswith("/")
-            or ".." in Path(rel_path).parts
-            or not isinstance(entry, dict)
-        ):
-            raise MatrixError(f"{manifest}: invalid artifact entry {rel_path!r}")
-        sha256 = entry.get("sha256")
-        url = entry.get("url")
-        if not isinstance(sha256, str) or not _SHA256_RE.fullmatch(sha256):
-            raise MatrixError(f"{manifest}: {rel_path!r}: invalid sha256 digest")
-        if not isinstance(url, str) or not url.startswith(_REMOTE_URL_PREFIXES):
-            raise MatrixError(f"{manifest}: {rel_path!r}: url must use https://, s3://, or r2://")
-        validated[rel_path] = {"sha256": sha256, "url": url}
-    return validated
+    try:
+        return load_artifact_digests(root, allow_empty=True)
+    except EvidenceStorageError as exc:
+        raise MatrixError(str(exc)) from exc
 
 
 def _collect_bundles(

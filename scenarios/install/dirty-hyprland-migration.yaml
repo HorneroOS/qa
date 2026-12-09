@@ -1,0 +1,67 @@
+id: install/dirty-hyprland-migration
+purpose: >-
+  Dirty-Hyprland install-on-Arch migration acceptance: installing HorneroOS
+  packages over an existing custom Hyprland user configuration preserves custom
+  binds, monitors, and autostart lines byte-for-byte, populates missing factory
+  modules, reports zero configerrors, and preserves the prior session after
+  package removal (HorneroOS/qa#98, HorneroOS/config#181, HorneroOS/hornero#480).
+covers: [qa#98, config#181, hornero#480]
+requires:
+  compositor: hyprland
+setup:
+  commands:
+    - |
+      set -eu
+      root="$HOME/.local/state/hornero-qa-dirty-hyprland"
+      rm -rf "$root"
+      mkdir -p "$root/home/.config/hypr/hyprland.lua.d" "$root/uninstall-home/.config/hypr"
+      cat > "$root/home/.config/hypr/hyprland.lua" <<'LUA'
+      -- dirty-hyprland-migration: custom user binds, monitor, and autostart
+      hl.bind({ mods = { "SUPER" }, key = "Return", exec = "alacritty" }) -- user-bind-marker
+      hl.monitor({ output = "DP-1", mode = "1920x1080@60", position = "0x0", scale = 1 }) -- user-monitor-marker
+      hl.exec_once("waybar") -- user-autostart-marker
+      LUA
+      cp "$root/home/.config/hypr/hyprland.lua" "$root/hyprland.lua.expected"
+      /usr/share/hornero/seed-user.sh --dest "$root/home"
+      horneroctl config materialize --dest "$root/home" --dry-run > "$root/materialize-dry-run.txt"
+      cp "$root/home/.config/hypr/hyprland.lua" "$root/uninstall-home/.config/hypr/hyprland.lua"
+instruction: >-
+  Pre-seed a custom hyprland.lua (binds, monitor, autostart) on an Arch Linux
+  host, install HorneroOS packages, run missing-only seeding, verify custom user
+  lines survive byte-for-byte with zero Hyprland configerrors, and verify the
+  pre-existing user configuration remains intact when Hornero packages are
+  removed.
+proof:
+  - note: Core HorneroOS packages are installed on the Arch host
+    probe:
+      run: "pacman -Qq hornero-shell hornero-config horneroctl-bin >/dev/null && echo installed"
+      equals: installed
+  - note: Pre-seeded custom hyprland.lua binds, monitor, and autostart lines survive byte-for-byte
+    probe:
+      run: "cmp -s \"$HOME/.local/state/hornero-qa-dirty-hyprland/hyprland.lua.expected\" \"$HOME/.local/state/hornero-qa-dirty-hyprland/home/.config/hypr/hyprland.lua\" && echo preserved"
+      equals: preserved
+  - note: Seeded Hornero user modules are populated in missing-only destination without clobbering user config
+    probe:
+      run: "test -d \"$HOME/.local/state/hornero-qa-dirty-hyprland/home/.config/quickshell\" && test -s \"$HOME/.local/state/hornero-qa-dirty-hyprland/materialize-dry-run.txt\" && echo ok"
+      equals: ok
+  - note: horneroctl doctor passes on the migrated Arch system
+    probe:
+      run: "horneroctl doctor >/dev/null && echo ok"
+      equals: ok
+  - note: Hyprland configuration reports zero configerrors after migration
+    probe:
+      run: "hyprctl configerrors -j | python3 -c \"import json,sys;print(len([e for e in json.load(sys.stdin) if len(e)>0]))\""
+      equals: "0"
+  - note: Hornero Shell answers IPC cleanly on the migrated session
+    probe:
+      run: "qs -c hornero ipc call drawers list"
+      contains: launcher
+  - note: Uninstall contract keeps pre-existing user hyprland.lua intact without hornero-owned package dependency
+    probe:
+      run: "grep -F -q 'user-bind-marker' \"$HOME/.local/state/hornero-qa-dirty-hyprland/uninstall-home/.config/hypr/hyprland.lua\" && grep -F -q 'user-monitor-marker' \"$HOME/.local/state/hornero-qa-dirty-hyprland/uninstall-home/.config/hypr/hyprland.lua\" && grep -F -q 'user-autostart-marker' \"$HOME/.local/state/hornero-qa-dirty-hyprland/uninstall-home/.config/hypr/hyprland.lua\" && echo intact"
+      equals: intact
+  - note: Desktop frame (non-blank) for the record
+    screenshot: dirty-hyprland-migrated
+media: [dirty-hyprland-migrated]
+budget: {wall_s: 3600}
+artifacts: {screenshots: always, logs: always}

@@ -1,0 +1,106 @@
+id: a11y/atspi-shell-navigation
+purpose: >-
+  Accessibility (AT-SPI) and keyboard-only navigation acceptance: verify the
+  AT-SPI D-Bus accessibility bus and Qt accessibility bridge are active, query
+  named accessible controls across Bar, Launcher, and Control Center, and
+  exercise keyboard-only Tab/Escape traversal (HorneroOS/qa#102, HorneroOS/shell#221,
+  HorneroOS/shell#228).
+covers: [qa#102, shell#221, shell#228]
+requires:
+  engine: native
+  compositor: hyprland
+  outputs: 1
+  resolution: 1280x800
+setup:
+  layout: hornero-left
+  theme: hornero-signal-contrast
+  commands:
+    - "qs ipc call experience set everyday"
+instruction: >-
+  Verify AT-SPI accessibility bus registration and named interactive controls,
+  open Launcher and Control Center via keyboard shortcuts, traverse interactive
+  controls with Tab, dismiss cleanly with Escape, and check zero QML errors.
+steps:
+  - wait: {stable: 1.0, timeout: 8}
+  - key: ctrl+space
+  - probe: {run: "qs ipc call drawers state launcher", equals: "true", retry_s: 6}
+  - key: tab
+  - wait: {stable: 0.3, timeout: 4}
+  - screenshot: a11y-launcher-focus
+  - key: escape
+  - probe: {run: "qs ipc call drawers state launcher", equals: "false", retry_s: 5}
+  - key: super+comma
+  - wait: {changed: true, stable: 0.5, timeout: 8}
+  - key: tab
+  - wait: {stable: 0.3, timeout: 4}
+  - screenshot: a11y-controlcenter-focus
+  - key: escape
+  - wait: {stable: 0.5, timeout: 5}
+proof:
+  - note: AT-SPI accessibility bus is reachable in the user session D-Bus environment
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, shutil, subprocess
+        bus_ok = False
+        if shutil.which("busctl"):
+            out = subprocess.run(["busctl", "--user", "list"], capture_output=True, text=True, check=False)
+            bus_ok = "org.a11y.Bus" in out.stdout or "org.a11y.atspi.Registry" in out.stdout
+        print(json.dumps({"ok": bus_ok, "busctl": bool(shutil.which("busctl"))}))
+        raise SystemExit(0 if bus_ok else 1)
+        PY
+      contains: '"ok": true'
+      save: atspi-bus.json
+  - note: AT-SPI tree inspection reports named interactive accessible controls for the shell
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json
+        try:
+            import gi
+            gi.require_version("Atspi", "2.0")
+            from gi.repository import Atspi
+            desktop = Atspi.get_desktop(0)
+            apps = [desktop.get_child_at_index(i) for i in range(desktop.get_child_count())]
+            names = [a.get_name() for a in apps if a is not None and a.get_name()]
+            named_controls = []
+            for app in apps:
+                if app is None:
+                    continue
+                for i in range(min(app.get_child_count(), 64)):
+                    child = app.get_child_at_index(i)
+                    if child is not None and child.get_name():
+                        named_controls.append(child.get_name())
+            ok = bool(names) and bool(named_controls)
+            print(json.dumps({"ok": ok, "apps": names[:10], "named_controls": len(named_controls)}))
+            raise SystemExit(0 if ok else 1)
+        except Exception as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+            raise SystemExit(1)
+        PY
+      contains: '"ok": true'
+      save: atspi-tree.json
+  - note: Shell QML components declare Accessible.name across Bar, Launcher, Control Center, and Lock
+    probe:
+      run: |
+        python3 - <<'PY'
+        import json, pathlib
+        root = pathlib.Path("~/.config/quickshell").expanduser()
+        matches = []
+        for qml in root.rglob("*.qml"):
+            text = qml.read_text(encoding="utf-8", errors="ignore")
+            if "Accessible.name" in text:
+                matches.append(str(qml.relative_to(root)))
+        print(json.dumps({"ok": len(matches) >= 3, "count": len(matches), "files": sorted(matches)[:20]}))
+        raise SystemExit(0 if len(matches) >= 3 else 1)
+        PY
+      contains: '"ok": true'
+      save: qml-accessible-names.json
+  - note: Zero QML runtime errors during keyboard-only accessibility navigation
+    probe:
+      run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true"
+      equals: "0"
+  - screenshot: final
+media: [a11y-launcher-focus, a11y-controlcenter-focus]
+budget: {wall_s: 120, max_actions: 25}
+artifacts: {screenshots: always, logs: always}

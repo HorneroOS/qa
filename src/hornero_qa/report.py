@@ -37,10 +37,42 @@ def _row(cells: list[str], tag: str = "td") -> str:
     return "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
 
 
-def _figure(name: str) -> str:
-    src = f"screenshots/{_e(name)}"
+def _figure(name: str, *, href: str | None = None) -> str:
+    src = href or f"screenshots/{_e(name)}"
     img = f'<img loading="lazy" src="{src}" alt="{_e(name)}">'
     return f'<figure><a href="{src}">{img}</a><figcaption class=muted>{_e(name)}</figcaption></figure>'
+
+
+def _screenshot_figures(bundle: dict[str, Any]) -> str:
+    local = set(bundle.get("screenshots") or [])
+    parts = [_figure(s) for s in bundle.get("screenshots") or []]
+    digests = (bundle.get("artifact_digests") or {}).get("artifacts") or {}
+    for rel_path, entry in sorted(digests.items()):
+        if not rel_path.startswith("screenshots/") or not rel_path.endswith(".png"):
+            continue
+        name = Path(rel_path).name
+        if name in local:
+            continue
+        url = str(entry.get("url", ""))
+        if url.startswith("https://"):
+            parts.append(_figure(name, href=_e(url)))
+        elif url:
+            parts.append(
+                f"<figure><figcaption class=muted>{_e(name)} (<code>{_e(url)}</code>)</figcaption></figure>"
+            )
+    return "".join(parts)
+
+
+def _remote_artifact_links(bundle: dict[str, Any]) -> str:
+    digests = (bundle.get("artifact_digests") or {}).get("artifacts") or {}
+    links = [
+        f'<a href="{_e(entry["url"])}">{_e(rel_path)}</a>'
+        for rel_path, entry in sorted(digests.items())
+        if rel_path.startswith("logs/") and str(entry.get("url", "")).startswith("https://")
+    ]
+    if not links:
+        return ""
+    return " · remote logs: " + ", ".join(links)
 
 
 def render(bundle: dict[str, Any]) -> str:
@@ -62,7 +94,8 @@ def render(bundle: dict[str, Any]) -> str:
         for a in bundle["assertions"] or []
     )
     kv = "".join(f"<tr><th>{_e(k)}</th><td><code>{_e(v)}</code></td></tr>" for k, v in facts.items())
-    shots = "".join(_figure(s) for s in bundle["screenshots"])
+    shots = _screenshot_figures(bundle)
+    remote_logs = _remote_artifact_links(bundle)
     actions = "\n".join(json.dumps(a) for a in bundle["actions"])
     meta = " · ".join(
         [
@@ -85,7 +118,7 @@ def render(bundle: dict[str, Any]) -> str:
 <h2>Product and environment</h2><table>{kv}</table>
 <h2>Screenshots</h2><div class=grid>{shots}</div>
 <h2>Actions</h2><pre>{_e(actions)}</pre>
-<p class=muted>Logs: <a href="logs/">logs/</a> · machine-readable: {files}</p>
+<p class=muted>Logs: <a href="logs/">logs/</a>{remote_logs} · machine-readable: {files}</p>
 </main></body></html>
 """
 

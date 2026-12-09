@@ -13,7 +13,7 @@ steps:
   - type: kitty
   - key: enter
   - probe: {run: "hyprctl activewindow -j | jq -r .class", equals: kitty, retry_s: 10}
-  - pointer: {x: 0.93, y: 0.035, glide: 8}
+  - hover: {popout: bluetooth, edge: top}
   - wait: {stable: 0.5, timeout: 5}
   - pointer: {x: 0.93, y: 0.2, glide: 8}
   - wait: {stable: 0.3, timeout: 4}
@@ -26,7 +26,7 @@ steps:
       retry_s: 3
   - probe: {run: "hyprctl activewindow -j | jq -r .class", equals: kitty, retry_s: 3}
   - screenshot: bluetooth-popout-open
-  - pointer: {x: 0.5, y: 0.5, glide: 8}
+  - hover: {away: true}
   - wait: {stable: 0.5, timeout: 5}
 proof:
   - note: The popout is closed and its surface no longer occupies the window.

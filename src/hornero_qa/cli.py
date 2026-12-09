@@ -15,7 +15,19 @@ from typing import Any
 
 from hornero_qa import __version__
 from hornero_qa.engines.native import read_image_info
-from hornero_qa.evidence import load_bundle
+from hornero_qa.evidence import (
+    DEFAULT_R2_PUBLIC_BASE,
+    ArtifactStorage,
+    EvidenceStorageError,
+    LocalMirrorStorage,
+    R2Config,
+    R2Storage,
+    build_artifact_digests,
+    fetch_bundle_artifacts,
+    load_bundle,
+    offload_bundle,
+    write_artifact_digests,
+)
 from hornero_qa.gaming_gate import evaluate as evaluate_gaming_gate
 from hornero_qa.matrix import generate_matrix, resolve_repo_path, stale_scenarios, staleness_report
 from hornero_qa.scenario import ScenarioError, discover, load, resolve
@@ -412,6 +424,34 @@ def _gaming_gate(state: QAState, args: argparse.Namespace) -> int:
     return _gate(state, args, evaluate_gaming_gate)
 
 
+def _evidence(_: QAState, args: argparse.Namespace) -> int:
+    bundle_root = Path(args.bundle)
+    try:
+        if args.evidence_cmd == "digests":
+            manifest = build_artifact_digests(bundle_root, base_url=args.base_url)
+            out = write_artifact_digests(bundle_root, manifest)
+            print(out)
+            return EXIT_OK
+        storage: ArtifactStorage | None = None
+        if getattr(args, "mirror_dir", None):
+            storage = LocalMirrorStorage(Path(args.mirror_dir), base_url=args.base_url)
+        elif args.evidence_cmd == "offload":
+            storage = R2Storage(R2Config.from_env())
+        if args.evidence_cmd == "offload":
+            assert storage is not None
+            manifest = offload_bundle(bundle_root, storage, prune_local=args.prune_local)
+            print(json.dumps(manifest, indent=2))
+            return EXIT_OK
+        if args.evidence_cmd == "verify":
+            resolved = fetch_bundle_artifacts(bundle_root, storage=storage, verify_sha256=True)
+            print(f"verified {len(resolved)} artifact(s) for {bundle_root}")
+            return EXIT_OK
+    except EvidenceStorageError as exc:
+        print(f"hornero-qa: {exc}", file=sys.stderr)
+        return EXIT_FAIL
+    return EXIT_USAGE
+
+
 def _web(state: QAState, args: argparse.Namespace) -> int:
     from hornero_qa.web import DEFAULT_BASE, JOURNEY_DIR, discover_journeys, load_journey, run_journey
 
@@ -535,6 +575,21 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--tag", action="append", default=[])
     a.add_argument("--mode", choices=["structure", "pixel"], default="structure")
 
+    s = sub.add_parser("evidence", help="content-addressed artifact manifests and R2/mirror offloading")
+    esub = s.add_subparsers(dest="evidence_cmd", required=True)
+    ed = esub.add_parser("digests", help="write artifact_digests.json for a bundle without uploading")
+    ed.add_argument("bundle")
+    ed.add_argument("--base-url", default=DEFAULT_R2_PUBLIC_BASE)
+    eo = esub.add_parser("offload", help="upload bundle artifacts to R2 (or --mirror-dir) and write digests")
+    eo.add_argument("bundle")
+    eo.add_argument("--mirror-dir", help="local object-storage mirror directory instead of R2")
+    eo.add_argument("--base-url", default=DEFAULT_R2_PUBLIC_BASE)
+    eo.add_argument("--prune-local", action="store_true", help="delete local binary blobs after upload")
+    ev = esub.add_parser("verify", help="verify/fetch bundle artifacts against artifact_digests.json")
+    ev.add_argument("bundle")
+    ev.add_argument("--mirror-dir", help="local object-storage mirror directory")
+    ev.add_argument("--base-url", default=DEFAULT_R2_PUBLIC_BASE)
+
     s = sub.add_parser("web", help="browser journeys and product-truth checks for the public site")
     s.add_argument("journeys", nargs="*", help="journey names under web/journeys (default: all)")
     s.add_argument("--base", help="site origin (default: the published site)")
@@ -649,6 +704,7 @@ COMMANDS = {
     "perf-motion": _perf_motion,
     "showcase": _showcase,
     "visual-evidence": _visual_evidence,
+    "evidence": _evidence,
     "web": _web,
 }
 

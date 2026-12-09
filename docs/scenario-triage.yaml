@@ -95,6 +95,11 @@ scenarios:
     decision: fix
     rationale: "Clean-Arch package adoption acceptance (NOT RUN in tracked QA bundle yet): guards HorneroOS/qa#98, HorneroOS/config#181, and HorneroOS/hornero#480. Pending tracked bundle execution; no PASS is claimed until a bundle exists."
     schedule: "NOT RUN in a tracked QA bundle yet: execute in a disposable Arch VM via the AUR adoption path in an approved KVM window."
+  install/dirty-hyprland-migration:
+    decision: fix
+    rationale: "Dirty-Hyprland install-on-Arch migration acceptance (NOT RUN in tracked QA bundle yet): guards HorneroOS/qa#98, HorneroOS/config#181, and HorneroOS/hornero#480. Pending tracked bundle execution; no PASS is claimed until a bundle exists."
+    schedule: "NOT RUN in a tracked QA bundle yet: execute in a disposable Arch VM with pre-seeded hyprland.lua via the AUR adoption path in an approved KVM window."
+    expires: "2027-03-01"
   install/desktop-uefi-encrypted:
     decision: fix
     rationale: "Install-to-first-boot acceptance for the candidate Preview ISO (desktop, UEFI, encrypted): guards HorneroOS/installer#11 and HorneroOS/qa#19. EXECUTED 2026-10-25/26 in disposable QEMU VMs against ISO sha256 876d36daf3c6b3b758d8974b7b0186e831bd8bfcd7fe14abd1dcf0f544fd9020 via the manual install harness (hornero-qa runner has no install engine yet): PASS. Evidence: ~/.local/share/hornero/install-test/evidence/desktop-uefi-encrypted/RESULT.md"
@@ -1004,3 +1009,8 @@ scenarios:
     decision: fix
     rationale: "Epic Games Launcher and Fortnite catalog/consent acceptance (NOT RUN in tracked KVM bundle yet): verifies apps.v1.json proprietary consent, launcher-managed metadata, zero auth bypass/deep links, and horneroctl gaming selection dry-run. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a Performance Platform ready image."
+  a11y/atspi-shell-navigation:
+    decision: fix
+    rationale: "AT-SPI accessibility tree and keyboard-only shell navigation acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/qa#102, HorneroOS/shell#221, and HorneroOS/shell#228. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image with AT-SPI enabled."
+    expires: "2027-03-01"

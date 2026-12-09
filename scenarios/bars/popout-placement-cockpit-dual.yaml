@@ -16,9 +16,9 @@ setup:
 instruction: Hover the network status icon in the top bar and look at where the card lands.
 steps:
   - wait: {stable: 1.0, timeout: 8}
-  - pointer: {x: 0.5, y: 0.5}
+  - hover: {away: true}
   - wait: {stable: 0.6, timeout: 4}
-  - pointer: {x: 0.8883, y: 0.045, glide: 8}
+  - hover: {popout: network, edge: top}
   - probe: {run: "qs ipc call debug dump | jq -r .popout.name", equals: network, retry_s: 6}
   - probe: {run: "qs ipc call debug dump | jq -r .popout.phase", equals: open, retry_s: 4}
   - wait: {stable: 0.5, timeout: 4}

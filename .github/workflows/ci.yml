@@ -32,5 +32,7 @@ jobs:
         run: uv run --locked pytest -q
       - name: Scenario matrix
         run: uv run --locked hornero-qa matrix --check
+      - name: Evidence bloat guard
+        run: uv run --locked python scripts/check-evidence-bloat.py
       - name: Markdown lint
         run: npx --yes markdownlint-cli2 "**/*.md" "#.venv/**" "#node_modules/**"
