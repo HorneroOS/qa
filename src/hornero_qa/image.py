@@ -118,7 +118,8 @@ def refresh(
 ) -> Path:
     if compositor not in {"hyprland", "niri", "sway", "scroll", "mangowc", "miraclewm"}:
         raise SystemExit(
-            f"unsupported QA compositor {compositor!r}; choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
+            f"unsupported QA compositor {compositor!r}; "
+            "choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
         )
     if not 1024 <= mem_mb <= 8192:
         raise SystemExit("--mem-mb must be between 1024 and 8192")
@@ -378,7 +379,8 @@ def _compositor_packages(compositor: str) -> tuple[str, ...]:
     if compositor in {"scroll", "mangowc", "miraclewm"}:
         return ("grim", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk")
     raise SystemExit(
-        f"unsupported QA compositor {compositor!r}; choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
+        f"unsupported QA compositor {compositor!r}; "
+        "choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
     )
 
 
