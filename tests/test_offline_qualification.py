@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -46,6 +47,58 @@ VMSTAT_QUIET = " 1 0 100 200 300 400 0 0 1 2 3 4 5 6 7 8\n 0 0 100 200 300 400 0
 VMSTAT_SWAPPING = " 1 0 100 200 300 400 0 0 1 2 3 4 5 6 7 8\n 0 0 100 200 300 400 12 3 0 0 0 0 0 0 0 0\n"
 PS_CLEAN = "python3 run.py\nbash\n"
 PS_QEMU = "qemu-system-x86_64 -m 4096 -name hornero-install-x\n"
+
+
+@pytest.mark.parametrize("text", ["MemTotal: 16000000 kB", "MemAvailable:", "MemAvailable: bad kB"])
+def test_memavailable_rejects_missing_or_invalid_value(text: str) -> None:
+    with pytest.raises(ValueError):
+        preflight.parse_memavailable_kib(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "procs -----------memory---------- ---swap--\n r b swpd free buff cache si so\n",
+        "0 0 100 200 300 400 0",
+        VMSTAT_QUIET + "0 0 100 200 300 400 12",  # Don't fall back to an earlier quiet sample.
+        "0 0 100 200 300 400 bad 0",
+        "0 0 100 200 300 400 0 bad",
+    ],
+)
+def test_vmstat_rejects_missing_or_invalid_sample(text: str) -> None:
+    with pytest.raises(ValueError):
+        preflight.parse_vmstat_swapio(text)
+
+
+def test_preflight_host_floor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    meminfo = tmp_path / "meminfo"
+    monkeypatch.setattr(preflight, "Path", lambda path: meminfo if path == "/proc/meminfo" else Path(path))
+    floor_kib = 4 * 1024**2
+    for available in (floor_kib + 1, floor_kib):
+        meminfo.write_text(f"MemAvailable: {available} kB\n", encoding="utf-8")
+        preflight.assert_floor("step")
+
+    meminfo.write_text(f"MemAvailable: {floor_kib - 1} kB\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="floor violated before step"):
+        preflight.assert_floor("step")
+
+
+@pytest.mark.parametrize(("ok", "exit_code"), [(True, 0), (False, 3)])
+def test_preflight_main(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    ok: bool,
+    exit_code: int,
+) -> None:
+    monkeypatch.setenv("OFFLINE_STATE_DIR", str(tmp_path))
+    check = Mock(return_value=preflight.PreflightResult(ok=ok, messages=["preflight result"]))
+    monkeypatch.setattr(preflight, "live_check", check)
+
+    assert preflight.main(["preflight.py", "4096"]) == exit_code
+    check.assert_called_once_with(vm_mib=4096, state_root=tmp_path)
+    assert capsys.readouterr().out == "preflight result\n"
 
 
 def test_preflight_passes_with_headroom() -> None:
