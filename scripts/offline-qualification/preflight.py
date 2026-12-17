@@ -39,7 +39,10 @@ class PreflightResult:
 def parse_memavailable_kib(meminfo_text: str) -> int:
     for line in meminfo_text.splitlines():
         if line.startswith("MemAvailable:"):
-            return int(line.split()[1])
+            parts = line.split()
+            if len(parts) < 2:
+                raise ValueError("missing MemAvailable value")
+            return int(parts[1])
     raise ValueError("MemAvailable not found in meminfo")
 
 
@@ -49,6 +52,8 @@ def parse_vmstat_swapio(vmstat_text: str) -> tuple[int, int]:
     if not lines:
         raise ValueError("no vmstat samples")
     parts = lines[-1].split()
+    if len(parts) < 8:
+        raise ValueError("incomplete vmstat sample: expected si and so columns")
     return int(parts[6]), int(parts[7])
 
 
