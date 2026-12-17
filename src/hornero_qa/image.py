@@ -116,8 +116,11 @@ def refresh(
     mem_mb: int = 4096,
     cpus: int = 4,
 ) -> Path:
-    if compositor not in {"hyprland", "niri"}:
-        raise SystemExit(f"unsupported QA compositor {compositor!r}; choose hyprland or niri")
+    if compositor not in {"hyprland", "niri", "sway", "scroll", "mangowc", "miraclewm"}:
+        raise SystemExit(
+            f"unsupported QA compositor {compositor!r}; "
+            "choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
+        )
     if not 1024 <= mem_mb <= 8192:
         raise SystemExit("--mem-mb must be between 1024 and 8192")
     if not 1 <= cpus <= 8:
@@ -371,7 +374,14 @@ def _compositor_packages(compositor: str) -> tuple[str, ...]:
             "xdg-desktop-portal-gnome",
             "xdg-desktop-portal-gtk",
         )
-    raise SystemExit(f"unsupported QA compositor {compositor!r}; choose hyprland or niri")
+    if compositor == "sway":
+        return ("sway", "grim", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk")
+    if compositor in {"scroll", "mangowc", "miraclewm"}:
+        return ("grim", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk")
+    raise SystemExit(
+        f"unsupported QA compositor {compositor!r}; "
+        "choose hyprland, niri, sway, scroll, mangowc, or miraclewm"
+    )
 
 
 def adopt(state: QAState, image: Path, name: str, ssh_key: Path | None, product: dict[str, str]) -> Path:
