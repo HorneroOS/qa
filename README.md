@@ -60,6 +60,22 @@ the honest offscreen limits (no GPU/120 Hz claims).
 
 ## Quick start
 
+### Check scenarios without a VM
+
+From a Git checkout with `uv`, run:
+
+```sh
+uv run --locked hornero-qa check
+```
+
+This validates all scenario YAML against `scenario.schema.json`,
+checks that referenced anchors exist, verifies `docs/SCENARIO-MATRIX.md`
+with `matrix --check`, and runs the evidence bloat guard on Git-tracked
+files. It stops at the first failing stage. No `/dev/kvm`, QEMU or ready
+QCOW2 image is required.
+
+### Run scenarios in a VM
+
 Requirements: Linux host with `/dev/kvm`, QEMU, `uv`, and a Hornero QA ready
 image (see [docs/IMAGES.md](docs/IMAGES.md)).
 
