@@ -156,7 +156,15 @@ def test_isolated_xdg_and_external_theme_scheme(tmp_path: Path) -> None:
     assert env["XDG_DATA_DIRS"].startswith(str(data_home))
     hicolor = data_home / "icons" / "hicolor"
     assert (hicolor / "index.theme").is_file()
-    for icon_name in ("org.xfce.thunar", "thunar", "kitty", "firefox", "application-x-executable"):
+    for icon_name in (
+        "org.xfce.thunar",
+        "thunar",
+        "witty",
+        "com.witty_terminal.witty",
+        "kitty",
+        "firefox",
+        "application-x-executable",
+    ):
         svg_path = hicolor / "scalable" / "apps" / f"{icon_name}.svg"
         assert svg_path.is_file()
         assert "<svg " in svg_path.read_text(encoding="utf-8")
