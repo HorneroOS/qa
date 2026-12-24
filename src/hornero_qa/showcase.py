@@ -432,6 +432,8 @@ _EXECUTABLE_FALLBACK_SVG = (
 _STAGED_APP_ICONS: dict[str, str] = {
     "org.xfce.thunar": _THUNAR_FOLDER_SVG,
     "thunar": _THUNAR_FOLDER_SVG,
+    "witty": _KITTY_TERMINAL_SVG,
+    "com.witty_terminal.witty": _KITTY_TERMINAL_SVG,
     "kitty": _KITTY_TERMINAL_SVG,
     "firefox": _FIREFOX_GLOBE_SVG,
     "code": _CODE_EDITOR_SVG,
@@ -1145,7 +1147,7 @@ def _build_offscreen_shell_tree(shell_dir: Path, dest: Path) -> None:
     ctxt = ctxt.replace(
         "return isHyprland ? Hypr.toplevels.values.filter("
         "window => window.workspace?.id === workspaceId) : [];",
-        "return ({1:['firefox','kitty'],2:['code'],4:['firefox','kitty','discord','thunar'],"
+        "return ({1:['firefox','witty'],2:['code'],4:['firefox','witty','discord','thunar'],"
         "5:['mpv']}[workspaceId] || []).map(c => ({lastIpcObject:{class:c}}));",
     )
     ctxt = ctxt.replace(
