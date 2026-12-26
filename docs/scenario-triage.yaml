@@ -1014,3 +1014,8 @@ scenarios:
     rationale: "AT-SPI accessibility tree and keyboard-only shell navigation acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/qa#102, HorneroOS/shell#221, and HorneroOS/shell#228. Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
     schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image with AT-SPI enabled."
     expires: "2027-03-01"
+  apps/witty-terminal-integration:
+    decision: fix
+    rationale: "Witty native terminal integration acceptance (NOT RUN in tracked KVM bundle yet): guards HorneroOS/hornero#555, HorneroOS/config#232, HorneroOS/shell#819, and HorneroOS/qa#130 (default terminal resolution, com.witty_terminal.witty window class and desktop entry, witty +validate-config, live Signal theme reload, and fallback terminal preservation). Pending execution in an approved KVM window; no PASS is claimed until a tracked bundle exists."
+    schedule: "NOT RUN in a tracked KVM bundle yet: execute in the next approved KVM window against a ready image with Witty 0.0.9 and horneroctl."
+    expires: "2027-06-01"
