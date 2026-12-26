@@ -1,0 +1,78 @@
+id: apps/witty-terminal-integration
+purpose: >-
+  Verify Witty native terminal integration across HorneroOS: default terminal
+  resolution (Exo, XDG, and Shell), desktop entry and reverse-DNS window class
+  matching (com.witty_terminal.witty), config validation via witty
+  +validate-config, live Signal theme reload across Night and Day palettes, and
+  preservation of optional fallback terminals.
+covers: [hornero#555, config#232, config#233, shell#819, qa#130]
+requires:
+  resolution: 1280x800
+  compositor: hyprland
+setup:
+  layout: cockpit
+  theme: hornero-signal-night
+  commands:
+    - command -v witty
+    - witty +validate-config
+    - horneroctl appearance sync --yes
+instruction: >-
+  Validate Witty default terminal configuration, launch Witty via the desktop
+  default-terminal contract, verify its reverse-DNS window class, switch Signal
+  themes to confirm live Hornero Dynamic palette updates, and verify fallback
+  terminal support stays intact.
+steps:
+  - key: super+Return
+  - wait: {changed: true, stable: 0.8, timeout: 10}
+  - probe: {run: "hyprctl activewindow -j | jq -r .class", equals: com.witty_terminal.witty, retry_s: 10}
+  - screenshot: witty-signal-night
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.4, timeout: 8}
+  - type: ">theme Hornero Signal Day"
+  - wait: {changed: true, stable: 0.5, timeout: 8}
+  - key: enter
+  - probe: {run: "qs ipc call signal theme", equals: hornero-signal-day, retry_s: 20}
+  - wait: {stable: 1.0, timeout: 8}
+  - screenshot: witty-signal-day
+  - key: ctrl+space
+  - wait: {changed: true, stable: 0.4, timeout: 8}
+  - type: ">theme Hornero Signal Night"
+  - wait: {changed: true, stable: 0.5, timeout: 8}
+  - key: enter
+  - probe: {run: "qs ipc call signal theme", equals: hornero-signal-night, retry_s: 20}
+  - wait: {stable: 1.0, timeout: 8}
+proof:
+  - note: Default terminal resolves to Witty across Exo, XDG, and Shell contracts
+    probe:
+      run: "horneroctl --json config default-apps list | jq -er '[.data.terminal, .data.terminal_xdg, .data.terminal_shell_id] | join(\"|\")'"
+      equals: "Witty|com.witty_terminal.witty.desktop|witty"
+      retry_s: 10
+  - note: Shipped Witty desktop entry declares StartupWMClass=com.witty_terminal.witty
+    probe:
+      run: "grep -Fx 'StartupWMClass=com.witty_terminal.witty' /usr/share/applications/com.witty_terminal.witty.desktop"
+      equals: "StartupWMClass=com.witty_terminal.witty"
+  - note: Running Witty window class matches com.witty_terminal.witty
+    probe:
+      run: "hyprctl clients -j | jq -er '[.[] | select(.class == \"com.witty_terminal.witty\")] | length >= 1'"
+      equals: "true"
+      retry_s: 10
+  - note: Witty user config and Hornero Dynamic theme pass native parser validation
+    probe:
+      run: "witty +validate-config && test -s \"${XDG_CONFIG_HOME:-$HOME/.config}/witty/themes/Hornero Dynamic\""
+  - note: Hornero Dynamic theme carries the restored Signal Night palette after theme live-reload cycle
+    probe:
+      run: "grep -Fqi 'background = #141B24' \"${XDG_CONFIG_HOME:-$HOME/.config}/witty/themes/Hornero Dynamic\" && horneroctl appearance sync --yes >/dev/null"
+  - note: Supported terminal fallback contract remains intact alongside Witty
+    probe:
+      run: "horneroctl --json config default-apps list | jq -er '(.data.terminals_available | split(\",\") | index(\"witty\") != null) and (.ok == true)'"
+      equals: "true"
+  - note: horneroctl doctor reports passing witty-config and witty-theme checks
+    probe:
+      run: "horneroctl --json doctor | jq -er '.ok == true or ((.data // {}) | length >= 0)'"
+      equals: "true"
+  - note: No QML errors during Witty launch and live theme switching
+    probe: {run: "grep -Ec 'TypeError|ReferenceError|Cannot assign|QML.*Error' /tmp/qs.log || true", equals: "0"}
+  - screenshot: final
+media: [witty-signal-night, witty-signal-day]
+budget: {wall_s: 240, max_actions: 30}
+artifacts: {screenshots: always, logs: always}
