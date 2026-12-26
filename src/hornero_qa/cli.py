@@ -7,6 +7,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -86,6 +87,17 @@ def _validate(_: QAState, args: argparse.Namespace) -> int:
         if not scenario_errors:
             print(f"ok  {sc.id}")
     return EXIT_OK if errors == 0 else EXIT_FAIL
+
+
+def _check(state: QAState, _: argparse.Namespace) -> int:
+    # Share the standalone commands' defaults, including the tracked runs directory.
+    parser = build_parser()
+    if _validate(state, parser.parse_args(["validate"])) != EXIT_OK:
+        return EXIT_FAIL
+    if _matrix(state, parser.parse_args(["matrix", "--check"])) != EXIT_OK:
+        return EXIT_FAIL
+    guard = Path(__file__).resolve().parents[2] / "scripts/check-evidence-bloat.py"
+    return subprocess.run([sys.executable, str(guard)], check=False).returncode
 
 
 def _run(state: QAState, args: argparse.Namespace) -> int:
@@ -485,6 +497,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("validate", help="validate scenarios against the schema and anchors")
     s.add_argument("paths", nargs="*")
 
+    sub.add_parser("check", help="check scenarios, matrix freshness and evidence bloat without a VM")
+
     s = sub.add_parser("run", help="run scenarios on the native engine")
     s.add_argument("scenarios", nargs="+", help="scenario ids (layouts/apply-cockpit-clear) or paths")
     s.add_argument("--image", help="ready image (default: state images/current.qcow2)")
@@ -691,6 +705,7 @@ COMMANDS = {
     "doctor": _doctor,
     "list": _list,
     "validate": _validate,
+    "check": _check,
     "run": _run,
     "inspect": _inspect,
     "report": _report,
